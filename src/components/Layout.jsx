@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { BellRing, Building2, Camera, ClipboardList, FileBarChart, Gauge, LogOut, Menu, MonitorPlay, ScrollText, Settings, Users, X } from "lucide-react";
@@ -6,7 +6,9 @@ import { useAuth } from "../context/AuthContext";
 import { CameraAlertsProvider } from "../context/CameraAlertsContext";
 import CameraNotifications, { CameraAlertToasts } from "./CameraNotifications";
 import { ActiveCamerasProvider } from "../context/ActiveCamerasContext";
-import MonitoringPage from "../pages/MonitoringPage";
+import { Loading } from "./Feedback";
+
+const MonitoringPage = lazy(() => import("../pages/MonitoringPage"));
 
 const links = [
   ["/", "Dashboard", Gauge], ["/tenants", "Occupants", Users],
@@ -69,7 +71,7 @@ function WorkspaceLayout() {
         <CameraNotifications />
       </header>
       <CameraAlertToasts />
-      <main id="workspace" tabIndex={-1}><div hidden={pathname !== "/monitoring"}>{(monitoringOpened || pathname === "/monitoring") && <MonitoringPage />}</div><Outlet /></main>
+      <main id="workspace" tabIndex={-1}><div hidden={pathname !== "/monitoring"}>{(monitoringOpened || pathname === "/monitoring") && <Suspense fallback={<Loading label="Loading cameras" />}><MonitoringPage /></Suspense>}</div><Outlet /></main>
     </div>
   </div>;
 }

@@ -1,16 +1,19 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 import { useAuth } from "./context/AuthContext";
-import DashboardPage from "./pages/DashboardPage";
-import CameraWallPage from "./pages/CameraWallPage";
-import IncidentsPage from "./pages/IncidentsPage";
 import LoginPage from "./pages/LoginPage";
-import RecordsPage from "./pages/RecordsPage";
-import ReportsPage from "./pages/ReportsPage";
-import RoomsPage from "./pages/RoomsPage";
-import RulesPage from "./pages/RulesPage";
-import TenantsPage from "./pages/TenantsPage";
-import SettingsPage from "./pages/SettingsPage";
+import { Loading } from "./components/Feedback";
+
+const DashboardPage = lazy(() => import("./pages/DashboardPage"));
+const CameraWallPage = lazy(() => import("./pages/CameraWallPage"));
+const IncidentsPage = lazy(() => import("./pages/IncidentsPage"));
+const RecordsPage = lazy(() => import("./pages/RecordsPage"));
+const ReportsPage = lazy(() => import("./pages/ReportsPage"));
+const RoomsPage = lazy(() => import("./pages/RoomsPage"));
+const RulesPage = lazy(() => import("./pages/RulesPage"));
+const TenantsPage = lazy(() => import("./pages/TenantsPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 
 function ProtectedLayout() {
   const { user } = useAuth();
@@ -23,7 +26,7 @@ function LoginRoute() {
 }
 
 export default function App() {
-  return <Routes>
+  return <Suspense fallback={<Loading label="Loading page" />}><Routes>
     <Route path="/login" element={<LoginRoute />} />
     <Route element={<ProtectedLayout />}>
       <Route path="/" element={<DashboardPage />} />
@@ -39,5 +42,5 @@ export default function App() {
       <Route path="/settings" element={<SettingsPage />} />
     </Route>
     <Route path="*" element={<Navigate to="/" replace />} />
-  </Routes>;
+  </Routes></Suspense>;
 }
