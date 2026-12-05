@@ -5,7 +5,6 @@ import DashboardPage from "./pages/DashboardPage";
 import CameraWallPage from "./pages/CameraWallPage";
 import IncidentsPage from "./pages/IncidentsPage";
 import LoginPage from "./pages/LoginPage";
-import MonitoringPage from "./pages/MonitoringPage";
 import RecordsPage from "./pages/RecordsPage";
 import ReportsPage from "./pages/ReportsPage";
 import RoomsPage from "./pages/RoomsPage";
@@ -34,7 +33,7 @@ export default function App() {
       <Route path="/rules" element={<RulesPage />} />
       <Route path="/incidents" element={<IncidentsPage />} />
       <Route path="/records" element={<RecordsPage />} />
-      <Route path="/monitoring" element={<MonitoringPage />} />
+      <Route path="/monitoring" element={null} />
       <Route path="/camera-wall" element={<CameraWallPage />} />
       <Route path="/reports" element={<ReportsPage />} />
       <Route path="/settings" element={<SettingsPage />} />

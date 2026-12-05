@@ -5,6 +5,8 @@ import { api, apiList, rows } from "../api";
 import { Empty, ErrorMessage, Loading } from "../components/Feedback";
 import FilterBar from "../components/FilterBar";
 import { cameraFields, cameraMatches } from "../filters";
+import { publishCameraPreview } from "../sharedCamera";
+import { useActiveCameras } from "../context/ActiveCamerasContext";
 
 const CAMERA_BINDINGS_KEY = "dormitory_camera_device_bindings";
 
@@ -21,12 +23,14 @@ function sourceStatus(source, deviceId, streaming) {
   if (!source.is_enabled) return "Disabled";
   if (streaming) return "Live";
   if (source.source_type === "webcam" && deviceId) return "Ready";
-  if (source.source_type === "webcam") return "Setup needed";
+  if (source.source_type === "webcam") return "Waiting for camera";
   if (source.source_type === "ip_camera") return source.has_stream_url ? "Ready" : "Setup needed";
   return "Recorded source";
 }
 
 function CameraWallTile({ source, deviceId, hidden }) {
+  const { activeCameras } = useActiveCameras();
+  const useSharedPreview = source.source_type === "webcam" && (!deviceId || activeCameras.has(source.id));
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const timerRef = useRef(null);
@@ -36,9 +40,10 @@ function CameraWallTile({ source, deviceId, hidden }) {
   const [streaming, setStreaming] = useState(false);
   const [image, setImage] = useState("");
   const [error, setError] = useState("");
+  const [sharingError, setSharingError] = useState("");
   const isBrowserCamera = source.source_type === "webcam";
   const isIpCamera = source.source_type === "ip_camera";
-  const canStream = source.is_enabled && ((isBrowserCamera && Boolean(deviceId)) || (isIpCamera && source.has_stream_url));
+  const canStream = source.is_enabled && (isBrowserCamera || (isIpCamera && source.has_stream_url));
 
   const stopStream = useCallback(() => {
     activeRef.current = false;
@@ -59,15 +64,17 @@ function CameraWallTile({ source, deviceId, hidden }) {
     activeRef.current = true;
     startingRef.current = true;
     const session = sessionRef.current;
-    if (isIpCamera) {
+    if (isIpCamera || useSharedPreview) {
       async function refresh() {
         try {
-          const data = await api(`/camera-sources/${source.id}/snapshot/`, { method: "POST", body: JSON.stringify({ detect: false, preview_width: 640 }) });
+          const data = isIpCamera
+            ? await api(`/camera-sources/${source.id}/snapshot/`, { method: "POST", body: JSON.stringify({ detect: false, preview_width: 640 }) })
+            : await api(`/camera-sources/${source.id}/shared-frame/`, { timeout: 10000 });
           if (session !== sessionRef.current) return;
           setImage(data.image);
           setError("");
-          setStreaming(true);
-          timerRef.current = setTimeout(refresh, 3000);
+          setStreaming(Boolean(data.image));
+          timerRef.current = setTimeout(refresh, isIpCamera ? 3000 : 2000);
         } catch (err) {
           if (session !== sessionRef.current) return;
           setError(`Camera connection failed: ${err.message}`);
@@ -122,15 +129,20 @@ function CameraWallTile({ source, deviceId, hidden }) {
     } finally {
       if (session === sessionRef.current) startingRef.current = false;
     }
-  }, [canStream, deviceId, isIpCamera, source.id, stopStream]);
+  }, [canStream, deviceId, isIpCamera, useSharedPreview, source.id, stopStream]);
 
   useEffect(() => {
     startStream();
     return stopStream;
   }, [startStream, stopStream]);
 
+  useEffect(() => {
+    if (!isBrowserCamera || useSharedPreview || !streaming || !videoRef.current) return undefined;
+    return publishCameraPreview(videoRef.current, source.id, setSharingError);
+  }, [isBrowserCamera, useSharedPreview, streaming, source.id]);
+
   const status = sourceStatus(source, deviceId, streaming);
-  const statusClass = streaming || canStream ? "verified" : "reviewed";
+  const statusClass = streaming ? "verified" : "reviewed";
 
   return <article className={`camera-wall-tile${hidden ? " hidden" : ""}`}>
     <header className="camera-wall-tile-heading">
@@ -138,12 +150,12 @@ function CameraWallTile({ source, deviceId, hidden }) {
       <span className={`status ${statusClass}`}>{status}</span>
     </header>
     <div className="camera-wall-frame">
-      {isBrowserCamera && <video ref={videoRef} playsInline muted className={streaming ? "" : "hidden"} />}
-      {isIpCamera && streaming && <img src={image} alt={`${source.name} live preview`} />}
+      {isBrowserCamera && !useSharedPreview && <video ref={videoRef} playsInline muted className={streaming ? "" : "hidden"} />}
+      {(isIpCamera || useSharedPreview) && streaming && <img src={image} alt={`${source.name} live preview`} />}
       {!streaming && <div className="camera-wall-placeholder">
         {isIpCamera ? <Wifi size={31} /> : <Camera size={31} />}
         <strong>{source.is_enabled ? status : "Source disabled"}</strong>
-        <span>{isIpCamera ? source.has_stream_url ? "Connecting automatically..." : "Add an RTSP URL in Monitoring setup." : isBrowserCamera ? deviceId ? "Connecting automatically..." : "Assign a browser camera in Monitoring setup." : "This source is available for recorded footage processing."}</span>
+        <span>{isIpCamera ? source.has_stream_url ? "Connecting automatically..." : "Add an RTSP URL in Monitoring setup." : isBrowserCamera ? deviceId ? "Connecting automatically..." : "Open this camera on its connected device to share its preview." : "This source is available for recorded footage processing."}</span>
       </div>}
       {streaming && <span className="camera-wall-live"><i />Live</span>}
     </div>
@@ -151,6 +163,7 @@ function CameraWallTile({ source, deviceId, hidden }) {
       <span>{source.source_type.replaceAll("_", " ")}</span>
     </footer>
     {error && <p className="camera-wall-error">{error}</p>}
+    {sharingError && <p className="camera-wall-error">Unable to share preview: {sharingError}</p>}
   </article>;
 }
 

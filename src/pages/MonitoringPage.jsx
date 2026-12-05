@@ -11,6 +11,8 @@ import { useCameraAlerts } from "../context/CameraAlertsContext";
 import { useAuth } from "../context/AuthContext";
 import FilterBar from "../components/FilterBar";
 import { cameraFields, cameraMatches } from "../filters";
+import { publishCameraPreview } from "../sharedCamera";
+import { useActiveCameras } from "../context/ActiveCamerasContext";
 
 const CAMERA_BINDINGS_KEY = "dormitory_camera_device_bindings";
 const blankUpload = { file: null, room: "", source_name: "Uploaded corridor video" };
@@ -38,6 +40,7 @@ function emptyCameraForm(source, deviceId = "") {
 }
 
 function CameraStream({ source, deviceId, onConfigure, registerController, onUnknownFace, onActivity, onModelStatus, hidden }) {
+  const { setCameraActive } = useActiveCameras();
   const stageRef = useRef(null);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -55,6 +58,9 @@ function CameraStream({ source, deviceId, onConfigure, registerController, onUnk
   const [videoViewport, setVideoViewport] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
+  const [sharingError, setSharingError] = useState("");
+  const [remoteImage, setRemoteImage] = useState("");
+  const [remoteError, setRemoteError] = useState("");
 
   const stopCamera = useCallback(() => {
     startingRef.current = false;
@@ -215,6 +221,38 @@ function CameraStream({ source, deviceId, onConfigure, registerController, onUnk
   }, [cameraOn, scanning, captureFrame]);
 
   useEffect(() => {
+    if (!cameraOn || !videoRef.current) return undefined;
+    return publishCameraPreview(videoRef.current, source.id, setSharingError);
+  }, [cameraOn, source.id]);
+
+  useEffect(() => {
+    if (!cameraOn) return undefined;
+    setCameraActive(source.id, true);
+    return () => setCameraActive(source.id, false);
+  }, [cameraOn, source.id, setCameraActive]);
+
+  useEffect(() => {
+    if (deviceId) return undefined;
+    let active = true;
+    let timer;
+    async function refresh() {
+      try {
+        const data = await api(`/camera-sources/${source.id}/shared-frame/`, { timeout: 10000 });
+        if (!active) return;
+        setRemoteImage(data.image || "");
+        setRemoteError("");
+      } catch (err) {
+        if (!active) return;
+        setRemoteImage("");
+        setRemoteError(err.message);
+      }
+      if (active) timer = setTimeout(refresh, 2000);
+    }
+    refresh();
+    return () => { active = false; clearTimeout(timer); };
+  }, [deviceId, source.id]);
+
+  useEffect(() => {
     registerController(source.id, { startCamera, stopCamera });
     return () => {
       registerController(source.id, null);
@@ -242,13 +280,14 @@ function CameraStream({ source, deviceId, onConfigure, registerController, onUnk
     <header className="camera-stream-heading">
       <div><h2>{source.name}</h2><span>{source.location}{source.room_number ? ` · Room ${source.room_number}` : ""}</span></div>
       <div className="camera-card-actions">
-        <span className={`status ${cameraOn ? "verified" : "reviewed"}`}>{cameraOn ? "Live" : deviceId ? "Ready" : "Setup needed"}</span>
+        <span className={`status ${cameraOn || remoteImage ? "verified" : "reviewed"}`}>{cameraOn ? "Live" : remoteImage ? "Shared preview" : deviceId ? "Ready" : "Waiting for camera"}</span>
         <button className="icon-button" type="button" title={`Configure ${source.name}`} onClick={() => onConfigure(source)}><Settings2 size={17} /></button>
       </div>
     </header>
     <div ref={stageRef} className={`camera-stage ${scanning ? "is-scanning" : ""}`}>
       <video ref={videoRef} playsInline muted className={cameraOn ? "" : "hidden"} onLoadedMetadata={updateVideoViewport} />
-      {!cameraOn && <div className="camera-placeholder"><Camera size={38} /><strong>{deviceId ? "Camera is ready to start" : "Choose a browser camera"}</strong><span>{deviceId ? "Start this stream or use Start all streams." : "Use Configure to associate a connected camera."}</span></div>}
+      {!cameraOn && !deviceId && remoteImage && <img src={remoteImage} alt={`${source.name} shared preview`} />}
+      {!cameraOn && (deviceId || !remoteImage) && <div className="camera-placeholder"><Camera size={38} /><strong>{deviceId ? "Camera is ready to start" : "Waiting for camera"}</strong><span>{deviceId ? "Start this stream or use Start all streams." : "Open the camera on its connected device to view its shared preview."}</span></div>}
       {scanning && <span className="live-indicator"><i />{analyzing ? "Analyzing frame" : "Detection active · every 3 seconds"}</span>}
       {cameraOn && result?.detections?.length > 0 && <span className="detect-count">{result.detections.length} detected</span>}
       {cameraOn && videoViewport && result?.detections?.map((item, index) => {
@@ -280,7 +319,10 @@ function CameraStream({ source, deviceId, onConfigure, registerController, onUnk
         <button className="button subtle" type="button" onClick={stopCamera}><CircleStop size={17} />Stop stream</button>
       </>}
     </div>
+    {!deviceId && remoteImage && <p className="muted">Shared preview. Camera and detection controls are on the connected device.</p>}
     {error && <p className="camera-error">{error}</p>}
+    {sharingError && <p className="camera-error">Unable to share preview: {sharingError}</p>}
+    {remoteError && <p className="camera-error">Unable to load shared preview: {remoteError}</p>}
     <div className="camera-result"><strong>Latest scan</strong>{!result ? <span className="muted">No frame analyzed yet.</span> : <><span>{result.detections.length ? result.detections.map((item) => item.label).join(", ") : "No target cues detected"}</span>{result.faces?.length > 0 && <small>Faces: {result.faces.map((face) => face.tenant_name ? `Possible match: ${face.tenant_name}` : "Unknown").join(", ")}. Confirm any match before acting.</small>}{result.face_recognition_error && <small>Face matching unavailable: {result.face_recognition_error}</small>}<small>{result.incidents_created.length} new incident(s) created.</small></>}</div>
   </article>;
 }

@@ -5,6 +5,8 @@ import { BellRing, Building2, Camera, ClipboardList, FileBarChart, Gauge, LogOut
 import { useAuth } from "../context/AuthContext";
 import { CameraAlertsProvider } from "../context/CameraAlertsContext";
 import CameraNotifications, { CameraAlertToasts } from "./CameraNotifications";
+import { ActiveCamerasProvider } from "../context/ActiveCamerasContext";
+import MonitoringPage from "../pages/MonitoringPage";
 
 const links = [
   ["/", "Dashboard", Gauge], ["/tenants", "Occupants", Users],
@@ -32,12 +34,14 @@ function Navigation({ onNavigate }) {
 export default function Layout() {
   const { user } = useAuth();
   const userKey = String(user.id ?? user.username);
-  return <CameraAlertsProvider key={userKey} userKey={userKey}><WorkspaceLayout /></CameraAlertsProvider>;
+  return <CameraAlertsProvider key={userKey} userKey={userKey}><ActiveCamerasProvider><WorkspaceLayout /></ActiveCamerasProvider></CameraAlertsProvider>;
 }
 
 function WorkspaceLayout() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
+  const [monitoringOpened, setMonitoringOpened] = useState(pathname === "/monitoring");
+  useEffect(() => { if (pathname === "/monitoring") setMonitoringOpened(true); }, [pathname]);
   const currentPage = links.find(([path]) => path === pathname)?.[1] || "Dashboard";
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 821px)");
@@ -65,7 +69,7 @@ function WorkspaceLayout() {
         <CameraNotifications />
       </header>
       <CameraAlertToasts />
-      <main id="workspace" tabIndex={-1}><Outlet /></main>
+      <main id="workspace" tabIndex={-1}><div hidden={pathname !== "/monitoring"}>{(monitoringOpened || pathname === "/monitoring") && <MonitoringPage />}</div><Outlet /></main>
     </div>
   </div>;
 }
