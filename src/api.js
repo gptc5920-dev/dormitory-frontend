@@ -20,7 +20,11 @@ function errorMessages(value, field = "") {
 
 function describeError(body, fallback) {
   if (!body) return fallback;
-  if (typeof body === "string") return body;
+  if (typeof body === "string") {
+    // Server-generated HTML error pages are not useful or safe to show as messages.
+    if (/^\s*(?:<!doctype\s+html|<html\b)/i.test(body)) return fallback;
+    return body;
+  }
   if (body.detail) return body.detail;
   return errorMessages(body).join(" ");
 }
@@ -40,7 +44,7 @@ async function request(path, options) {
       url: path,
       data: body,
       headers,
-      responseType: "text",
+      responseType: options.responseType === "blob" ? "blob" : "text",
       transformResponse: [(data) => data],
       validateStatus: () => true,
     });
@@ -48,7 +52,8 @@ async function request(path, options) {
     if (axios.isCancel(error) || error.name === "AbortError") throw new Error("The request was cancelled.");
     throw new Error("Unable to reach the server. Check that the backend is running and try again.");
   }
-  const text = response.status === 204 ? "" : response.data;
+  if (options.responseType === "blob" && response.status >= 200 && response.status < 300) return response.data;
+  const text = response.status === 204 ? "" : response.data instanceof Blob ? await response.data.text() : response.data;
   let body = null;
   try {
     body = text ? JSON.parse(text) : null;
@@ -57,7 +62,12 @@ async function request(path, options) {
   }
   if (response.status < 200 || response.status >= 300) {
     if (response.status === 401) window.dispatchEvent(new Event("dormitory:unauthorized"));
-    const error = new Error(describeError(body, `Request failed (${response.status})`));
+    const missingCameraEndpoint = response.status === 404 && /^\/camera-sources\/[^/]+\/shared-frame\/?(?:\?.*)?$/.test(path)
+      && typeof body === "string" && /^\s*(?:<!doctype\s+html|<html\b)/i.test(body);
+    const fallback = missingCameraEndpoint
+      ? "The server does not support shared camera previews yet. Deploy the latest backend and apply its migrations."
+      : `Request failed (${response.status})`;
+    const error = new Error(describeError(body, fallback));
     error.status = response.status;
     throw error;
   }

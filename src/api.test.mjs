@@ -75,6 +75,21 @@ test("preserves authentication and structured API errors", async () => {
   });
 });
 
+test("explains a missing shared camera endpoint without displaying server HTML", async () => {
+  globalThis.fetch = async () => new Response("<!DOCTYPE html><html><body>Page not found</body></html>", { status: 404 });
+  await assert.rejects(api("/camera-sources/5/shared-frame/"), (error) => {
+    assert.equal(error.status, 404);
+    assert.match(error.message, /Deploy the latest backend/);
+    assert.doesNotMatch(error.message, /<!DOCTYPE/i);
+    return true;
+  });
+});
+
+test("does not show raw HTML from other server errors", async () => {
+  globalThis.fetch = async () => new Response("<html><body>Private debug page</body></html>", { status: 502 });
+  await assert.rejects(api("/rooms/"), /Request failed \(502\)/);
+});
+
 test("preserves FormData uploads and empty responses", async () => {
   const upload = new FormData();
   upload.append("name", "camera");

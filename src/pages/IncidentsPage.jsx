@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Eye, Link2, Plus, Trash2, X } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
-import { api, apiList, assetUrl, formatDate, rows } from "../api";
+import { api, apiList, formatDate, rows } from "../api";
+import IncidentEvidence from "../components/IncidentEvidence";
 import { Empty, ErrorMessage, Loading, SuccessMessage } from "../components/Feedback";
 import Modal from "../components/Modal";
 import ResetButton from "../components/ResetButton";
@@ -150,7 +151,7 @@ export default function IncidentsPage() {
 
     {modal === "detail" && selected && <Modal title={`Review ${selected.reference}`} onClose={closeDetail} wide>
       <div className="incident-detail">
-        <div className="evidence-frame">{selected.snapshot ? <img src={assetUrl(selected.snapshot)} alt={`Evidence for ${selected.reference}`} /> : <div className="empty-image"><Eye size={24} /><span>No snapshot attached</span></div>}</div>
+        <IncidentEvidence key={selected.id} incident={selected} />
         <div className="detail-list"><div><span>Detection</span><strong>{typeLabels[selected.incident_type]}</strong></div><div><span>Status</span><strong><span className={`status ${selected.status}`}>{selected.status}</span></strong></div><div><span>Source</span><strong>{selected.source_display}</strong></div><div><span>Room</span><strong>{selected.room_number || "Not specified"}</strong></div><div><span>Occurred</span><strong>{formatDate(selected.occurred_at)}</strong></div><div><span>Assigned occupant</span><strong>{selected.assigned_tenant_name || "Not assigned"}</strong></div></div>
       </div>
       <div className="detail-notes"><strong>Incident details</strong><p>{selected.details || "No additional details."}</p>{selected.review_notes && <><strong>Review notes</strong><p>{selected.review_notes}</p></>}</div>
