@@ -261,15 +261,17 @@ input[type="file"] { padding: 7px; }
 .camera-toolbar h2, .camera-setup h2 { margin-bottom: 4px; }
 .camera-toolbar > div > span, .camera-setup-heading > div > span { color: var(--muted); font-size: .74rem; }
 .camera-toolbar-actions, .camera-card-actions, .camera-stream-controls, .camera-setup-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.camera-stream-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+.camera-stream-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--camera-tile-width, 360px)), min(100%, var(--camera-tile-width, 360px)))); gap: 16px; }
+.camera-size-control { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: .75rem; }
+.camera-size-control select { width: auto; min-width: 110px; }
 .camera-stream-card { min-width: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .camera-stream-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 15px; border-bottom: 1px solid #e4e8e6; }
 .camera-stream-heading h2 { margin-bottom: 3px; font-size: .95rem; }
 .camera-stream-heading > div > span { color: var(--muted); font-size: .71rem; }
 .camera-card-actions { flex-wrap: nowrap; }
-.camera-stage { position: relative; min-height: 300px; overflow: hidden; background: #151b19; transition: box-shadow .2s ease; }
+.camera-stage { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #151b19; transition: box-shadow .2s ease; }
 .camera-stage.is-scanning { box-shadow: inset 0 0 0 2px rgba(67, 196, 151, .55); }
-.camera-stage video { width: 100%; height: 100%; min-height: 300px; display: block; object-fit: contain; }
+.camera-stage video, .camera-stage img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; }
 .camera-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 11px; color: #8d9b96; }
 .camera-placeholder strong { color: #c5cfcb; font-size: .85rem; }
 .camera-placeholder span { max-width: 240px; color: #8d9b96; font-size: .72rem; line-height: 1.45; text-align: center; }
@@ -328,12 +330,12 @@ input[type="file"] { padding: 7px; }
 .camera-wall-toolbar h2 { margin-bottom: 4px; }
 .camera-wall-toolbar > div > span { color: var(--muted); font-size: .74rem; }
 .camera-wall-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.camera-wall-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.camera-wall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--camera-tile-width, 360px)), min(100%, var(--camera-tile-width, 360px)))); gap: 16px; }
 .camera-wall-tile { min-width: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .camera-wall-tile-heading, .camera-wall-tile-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 15px; }
 .camera-wall-tile-heading h2 { margin-bottom: 3px; font-size: .92rem; }
 .camera-wall-tile-heading > div > span, .camera-wall-tile-footer > span { color: var(--muted); font-size: .71rem; }
-.camera-wall-frame { position: relative; aspect-ratio: 16 / 9; min-height: 210px; background: #151b19; }
+.camera-wall-frame { position: relative; aspect-ratio: 16 / 9; background: #151b19; }
 .camera-wall-frame video, .camera-wall-frame img { width: 100%; height: 100%; position: absolute; inset: 0; display: block; object-fit: contain; }
 .camera-wall-frame .hidden { display: none; }
 .camera-wall-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 20px; color: #9aaba3; text-align: center; }
@@ -428,8 +430,7 @@ input[type="file"] { padding: 7px; }
   .incident-detail { grid-template-columns: 1fr; }
   .camera-toolbar, .camera-setup-heading { align-items: stretch; flex-direction: column; }
   .camera-toolbar-actions > .button, .camera-setup-heading > .button { width: 100%; }
-  .camera-stream-grid, .camera-setup-form { grid-template-columns: 1fr; }
-  .camera-stage, .camera-stage video { min-height: 260px; }
+  .camera-setup-form { grid-template-columns: 1fr; }
   .upload-form { grid-template-columns: 1fr; }
   .report-filter { align-items: stretch; flex-direction: column; }
   .report-filter > svg { display: none; }

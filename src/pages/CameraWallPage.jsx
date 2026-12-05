@@ -7,6 +7,7 @@ import FilterBar from "../components/FilterBar";
 import { cameraFields, cameraMatches } from "../filters";
 import { publishCameraPreview } from "../sharedCamera";
 import { useActiveCameras } from "../context/ActiveCamerasContext";
+import CameraSizeControl, { useCameraSize } from "../components/CameraSizeControl";
 
 const CAMERA_BINDINGS_KEY = "dormitory_camera_device_bindings";
 
@@ -168,6 +169,7 @@ function CameraWallTile({ source, deviceId, hidden }) {
 }
 
 export default function CameraWallPage() {
+  const cameraSize = useCameraSize("dormitory_camera_wall_size");
   const [filters, setFilters] = useState({});
   const [sources, setSources] = useState([]);
   const [bindings, setBindings] = useState(readCameraBindings);
@@ -206,9 +208,9 @@ export default function CameraWallPage() {
       {visibleSources.length < sources.length && <p className="camera-filter-note">Hidden streams keep running.</p>}
       <section className="camera-wall-toolbar panel">
         <h2>{enabledSourceCount} enabled source{enabledSourceCount === 1 ? "" : "s"}</h2>
-        <div className="camera-wall-actions"><button className="icon-button" type="button" title="Refresh sources" onClick={() => loadSources(true)} disabled={refreshing}><RefreshCw className={refreshing ? "spin" : ""} size={18} /></button></div>
+        <div className="camera-wall-actions"><CameraSizeControl size={cameraSize.size} onChange={cameraSize.changeSize} /><button className="icon-button" type="button" title="Refresh sources" onClick={() => loadSources(true)} disabled={refreshing}><RefreshCw className={refreshing ? "spin" : ""} size={18} /></button></div>
       </section>
-      {sources.length ? <section className="camera-wall-grid">{sources.map((source) => <CameraWallTile key={source.id} source={source} hidden={!cameraMatches(source, filters, bindings)} deviceId={bindings[source.id] || ""} />)}{visibleSources.length === 0 && <Empty title="No matching cameras" />}</section> : <Empty title="No camera sources" detail="Add a browser camera or IP camera source from Monitoring to build the wall." />}
+      {sources.length ? <section className="camera-wall-grid" style={cameraSize.style}>{sources.map((source) => <CameraWallTile key={source.id} source={source} hidden={!cameraMatches(source, filters, bindings)} deviceId={bindings[source.id] || ""} />)}{visibleSources.length === 0 && <Empty title="No matching cameras" />}</section> : <Empty title="No camera sources" detail="Add a browser camera or IP camera source from Monitoring to build the wall." />}
       <section className="camera-wall-note"><Video size={18} /><span>Enabled cameras connect automatically while Camera Wall is open. Configure cameras and run detection in Monitoring. IP previews refresh every three seconds.</span></section>
     </>}
   </div>;

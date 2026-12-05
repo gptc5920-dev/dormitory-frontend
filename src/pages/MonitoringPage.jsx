@@ -13,6 +13,7 @@ import FilterBar from "../components/FilterBar";
 import { cameraFields, cameraMatches } from "../filters";
 import { publishCameraPreview } from "../sharedCamera";
 import { useActiveCameras } from "../context/ActiveCamerasContext";
+import CameraSizeControl, { useCameraSize } from "../components/CameraSizeControl";
 
 const CAMERA_BINDINGS_KEY = "dormitory_camera_device_bindings";
 const blankUpload = { file: null, room: "", source_name: "Uploaded corridor video" };
@@ -328,6 +329,7 @@ function CameraStream({ source, deviceId, onConfigure, registerController, onUnk
 }
 
 export default function MonitoringPage() {
+  const cameraSize = useCameraSize("dormitory_monitoring_camera_size");
   const [filters, setFilters] = useState({});
   const { user } = useAuth();
   const desktopAlerts = user?.desktop_alerts !== false;
@@ -581,10 +583,10 @@ export default function MonitoringPage() {
       <FilterBar label="Monitoring" value={filters} onChange={setFilters} onReset={() => setFilters({})} searchLabel="Search cameras" count={visibleSources.length} fields={cameraFields(browserSources)} />
       {visibleSources.length < browserSources.length && <p className="camera-filter-note">Hidden streams keep running. Stop all stops every stream.</p>}
       <section className="camera-toolbar panel">
-        <div><h2>{configuredCount} of {visibleSources.length} source{visibleSources.length === 1 ? "" : "s"} configured</h2><span>Detection starts with each stream.</span></div>
+        <div><h2>{configuredCount} of {visibleSources.length} source{visibleSources.length === 1 ? "" : "s"} configured</h2><span>Detection starts with each stream.</span><CameraSizeControl size={cameraSize.size} onChange={cameraSize.changeSize} /></div>
         <div className="camera-toolbar-actions"><button className="button primary" type="button" onClick={() => configureCamera()}><Plus size={17} />Set up camera</button><button className="button subtle" type="button" disabled={!configuredCount} onClick={startAllStreams}><MonitorPlay size={17} />Start all streams</button><button className="button subtle" type="button" onClick={stopAllStreams}><CircleStop size={17} />Stop all</button>{desktopAlerts && desktopPermission === "default" && <button className="button subtle" type="button" onClick={enableDesktopAlerts}><BellRing size={17} />Enable desktop alerts</button>}{desktopAlerts && desktopPermission === "granted" && <span className="status verified">Desktop alerts on</span>}{!desktopAlerts && <Link className="button subtle" to="/settings">Desktop alerts off</Link>}</div>
       </section>
-      <section className="camera-stream-grid">
+      <section className="camera-stream-grid" style={cameraSize.style}>
         {browserSources.map((source) => source.source_type === "ip_camera" ? <NetworkCameraStream key={source.id} source={source} hidden={!cameraMatches(source, filters, bindings)} onConfigure={configureCamera} registerController={registerController} onUnknownFace={notifyUnknownFace} onActivity={notifyActivity} onModelStatus={setStatus} /> : <CameraStream key={source.id} source={source} hidden={!cameraMatches(source, filters, bindings)} deviceId={bindings[source.id] || ""} onConfigure={configureCamera} registerController={registerController} onUnknownFace={notifyUnknownFace} onActivity={notifyActivity} onModelStatus={setStatus} />)}
         {browserSources.length > 0 && visibleSources.length === 0 && <div className="empty camera-empty"><strong>No matching cameras</strong></div>}
         {!browserSources.length && <div className="empty camera-empty"><Camera size={25} /><strong>No cameras are configured</strong><span>Choose Set up camera to add a camera source.</span></div>}
