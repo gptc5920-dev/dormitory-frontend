@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
+import { disableDevicePush, pushEnabledFor } from "../pushNotifications";
 
 const AuthContext = createContext(null);
 
@@ -52,6 +53,7 @@ export function AuthProvider({ children }) {
     },
     async logout() {
       try {
+        if (user && pushEnabledFor(user.id ?? user.username)) await disableDevicePush().catch(() => {});
         await api("/auth/logout/", { method: "POST" });
       } finally {
         clearSession();

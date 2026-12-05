@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api, API_BASE } from "../api";
 import { useAuth } from "./AuthContext";
+import { pushEnabledFor } from "../pushNotifications";
 
 const CameraAlertsContext = createContext(null);
 const MAX_ALERTS = 50;
@@ -34,7 +35,7 @@ export function CameraAlertsProvider({ userKey, children }) {
     if (alertsRef.current.some((item) => (alert.incidentId && item.incidentId === alert.incidentId) || (item.tag === alert.tag && now - Date.parse(item.createdAt) < 60_000))) return;
     const entry = { ...alert, id: crypto.randomUUID(), createdAt: new Date(now).toISOString(), read: false };
     saveAlerts([entry, ...alertsRef.current].slice(0, MAX_ALERTS));
-    if (desktopAlerts && window.Notification?.permission === "granted") {
+    if (desktopAlerts && window.Notification?.permission === "granted" && !(alert.incidentId && pushEnabledFor(userKey))) {
       const options = { body: alert.detail, tag: alert.tag, data: { url: alert.incidentId ? `/incidents?incident=${alert.incidentId}` : "/monitoring" } };
       if (navigator.serviceWorker && window.isSecureContext) {
         navigator.serviceWorker.register("/notification-worker.js").then(() => navigator.serviceWorker.ready).then((registration) => registration.showNotification(alert.title, options)).catch(() => {});
@@ -42,7 +43,7 @@ export function CameraAlertsProvider({ userKey, children }) {
         try { new window.Notification(alert.title, options); } catch { /* In-app warnings remain available. */ }
       }
     }
-  }, [saveAlerts, desktopAlerts]);
+  }, [saveAlerts, desktopAlerts, userKey]);
 
   useEffect(() => {
     let active = true;

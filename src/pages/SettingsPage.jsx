@@ -7,6 +7,7 @@ import { useAuth } from "../context/AuthContext";
 import "./settings.css";
 import FilterBar from "../components/FilterBar";
 import { matchesSearch, matchesValue } from "../filters";
+import { disableDevicePush, enableDevicePush, pushEnabledFor } from "../pushNotifications";
 
 const blankPasswords = { current_password: "", new_password: "", confirm_password: "" };
 const permissionLabels = {
@@ -36,6 +37,8 @@ export default function SettingsPage() {
   const [loadError, setLoadError] = useState("");
   const [retry, setRetry] = useState(0);
   const [filters, setFilters] = useState({});
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -45,6 +48,7 @@ export default function SettingsPage() {
       setAccount(data);
       setProfile({ first_name: data.first_name, last_name: data.last_name, email: data.email });
       setDesktopAlerts(data.desktop_alerts);
+      setPushEnabled(pushEnabledFor(data.id ?? data.username));
       updateUser(data);
     }).catch((err) => { if (active) setLoadError(err.message); });
     return () => { active = false; controller.abort(); };
@@ -84,6 +88,20 @@ export default function SettingsPage() {
     } catch (err) {
       setFeedback((current) => ({ ...current, notifications: { error: `Unable to request browser permission: ${err.message}` } }));
     } finally { setRequestingPermission(false); }
+  }
+
+  async function changePush(enable) {
+    setPushBusy(true);
+    clearFeedback("notifications");
+    try {
+      if (enable) await enableDevicePush(account.id ?? account.username);
+      else await disableDevicePush();
+      setPushEnabled(enable);
+      setPermission(window.Notification?.permission || "unsupported");
+      setFeedback((current) => ({ ...current, notifications: { success: enable ? "Push notifications enabled on this device." : "Push notifications disabled on this device." } }));
+    } catch (err) {
+      setFeedback((current) => ({ ...current, notifications: { error: err.message } }));
+    } finally { setPushBusy(false); }
   }
 
   async function savePassword(event) {
@@ -134,9 +152,11 @@ export default function SettingsPage() {
             <fieldset disabled={!!busy} className="settings-fields form-stack">
               <label className="settings-toggle"><input type="checkbox" checked={desktopAlerts} onChange={(e) => { setDesktopAlerts(e.target.checked); clearFeedback("notifications"); }} /><span>Device camera alerts</span></label>
               <div className="settings-permission"><span>{permissionLabels[permission]}</span>{permission === "default" && <button type="button" className="button subtle small" disabled={requestingPermission} onClick={requestPermission}>{requestingPermission ? "Requesting..." : "Allow browser notifications"}</button>}</div>
+              <div className="settings-permission"><span>{pushEnabled ? "Push enabled on this device" : "Push not enabled on this device"}</span><button type="button" className="button subtle small" disabled={pushBusy} onClick={() => changePush(!pushEnabled)}>{pushBusy ? "Updating..." : pushEnabled ? "Disable push" : "Enable push on this device"}</button></div>
+              {!desktopAlerts && <p className="settings-help">Turn on Device camera alerts and save the preference to receive push notifications.</p>}
               {permission === "denied" && <p className="settings-help">Allow notifications in your browser's site settings to receive desktop alerts.</p>}
               {permission === "unsupported" && <p className="settings-help">This browser cannot send desktop notifications. Try a supported browser over HTTPS or localhost.</p>}
-              <p className="settings-help">Allow notifications on each device and keep this site open and signed in. A camera must be actively running detection. In-app alerts remain enabled.</p>
+              <p className="settings-help">Enable push on each device to receive recorded anomaly alerts when the site is closed. On iPhone, add this site to the Home Screen and open it there first. Detection must be running on a camera. Unmatched face warnings currently require Monitoring to be open.</p>
               <ErrorMessage message={feedback.notifications?.error} /><SuccessMessage message={feedback.notifications?.success} />
               <div className="form-actions"><ResetButton disabled={desktopAlerts === account.desktop_alerts || !!busy} onClick={() => { setDesktopAlerts(account.desktop_alerts); clearFeedback("notifications"); }} /><button className="button primary" disabled={desktopAlerts === account.desktop_alerts || !!busy}><Save size={16} />{busy === "notifications" ? "Saving..." : "Save notifications"}</button></div>
             </fieldset>
