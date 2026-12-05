@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, CircleStop, MonitorPlay, Play, RefreshCw, Settings2, Video, Wifi } from "lucide-react";
+import { Camera, RefreshCw, Settings2, Video, Wifi } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api, apiList, rows } from "../api";
 import { Empty, ErrorMessage, Loading } from "../components/Feedback";
@@ -26,7 +26,7 @@ function sourceStatus(source, deviceId, streaming) {
   return "Recorded source";
 }
 
-function CameraWallTile({ source, deviceId, registerController, hidden }) {
+function CameraWallTile({ source, deviceId, hidden }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const timerRef = useRef(null);
@@ -65,12 +65,14 @@ function CameraWallTile({ source, deviceId, registerController, hidden }) {
           const data = await api(`/camera-sources/${source.id}/snapshot/`, { method: "POST", body: JSON.stringify({ detect: false, preview_width: 640 }) });
           if (session !== sessionRef.current) return;
           setImage(data.image);
+          setError("");
           setStreaming(true);
           timerRef.current = setTimeout(refresh, 3000);
         } catch (err) {
           if (session !== sessionRef.current) return;
-          stopStream();
           setError(`Camera connection failed: ${err.message}`);
+          setStreaming(false);
+          timerRef.current = setTimeout(refresh, 5000);
         } finally {
           if (session === sessionRef.current) startingRef.current = false;
         }
@@ -97,6 +99,14 @@ function CameraWallTile({ source, deviceId, registerController, hidden }) {
       const video = videoRef.current;
       if (!video) throw new Error("Camera preview is not available.");
       streamRef.current = stream;
+      stream.getVideoTracks().forEach((track) => {
+        track.onended = () => {
+          if (session !== sessionRef.current) return;
+          stopStream();
+          setError("Camera disconnected. Reconnecting...");
+          timerRef.current = setTimeout(startStream, 5000);
+        };
+      });
       video.srcObject = stream;
       await video.play();
       if (session !== sessionRef.current) return;
@@ -108,18 +118,16 @@ function CameraWallTile({ source, deviceId, registerController, hidden }) {
       if (videoRef.current) videoRef.current.srcObject = null;
       activeRef.current = false;
       setError(`Camera access failed: ${err.message}`);
+      if (err.name !== "NotAllowedError" && err.name !== "SecurityError") timerRef.current = setTimeout(startStream, 5000);
     } finally {
       if (session === sessionRef.current) startingRef.current = false;
     }
   }, [canStream, deviceId, isIpCamera, source.id, stopStream]);
 
   useEffect(() => {
-    registerController(source.id, { startStream, stopStream });
-    return () => {
-      registerController(source.id, null);
-      stopStream();
-    };
-  }, [registerController, source.id, startStream, stopStream]);
+    startStream();
+    return stopStream;
+  }, [startStream, stopStream]);
 
   const status = sourceStatus(source, deviceId, streaming);
   const statusClass = streaming || canStream ? "verified" : "reviewed";
@@ -135,14 +143,12 @@ function CameraWallTile({ source, deviceId, registerController, hidden }) {
       {!streaming && <div className="camera-wall-placeholder">
         {isIpCamera ? <Wifi size={31} /> : <Camera size={31} />}
         <strong>{source.is_enabled ? status : "Source disabled"}</strong>
-        <span>{isIpCamera ? source.has_stream_url ? "Select Start to open this IP camera." : "Add an RTSP URL in Monitoring setup." : isBrowserCamera ? deviceId ? "Select Start to open this camera." : "Assign a browser camera in Monitoring setup." : "This source is available for recorded footage processing."}</span>
+        <span>{isIpCamera ? source.has_stream_url ? "Connecting automatically..." : "Add an RTSP URL in Monitoring setup." : isBrowserCamera ? deviceId ? "Connecting automatically..." : "Assign a browser camera in Monitoring setup." : "This source is available for recorded footage processing."}</span>
       </div>}
       {streaming && <span className="camera-wall-live"><i />Live</span>}
     </div>
     <footer className="camera-wall-tile-footer">
       <span>{source.source_type.replaceAll("_", " ")}</span>
-      {canStream && !streaming && <button className="button small primary" type="button" onClick={startStream}><Play size={15} />Start</button>}
-      {streaming && <button className="button small subtle" type="button" onClick={stopStream}><CircleStop size={15} />Stop</button>}
     </footer>
     {error && <p className="camera-wall-error">{error}</p>}
   </article>;
@@ -150,7 +156,6 @@ function CameraWallTile({ source, deviceId, registerController, hidden }) {
 
 export default function CameraWallPage() {
   const [filters, setFilters] = useState({});
-  const controllersRef = useRef(new Map());
   const [sources, setSources] = useState([]);
   const [bindings, setBindings] = useState(readCameraBindings);
   const [loading, setLoading] = useState(true);
@@ -174,48 +179,24 @@ export default function CameraWallPage() {
   }, []);
 
   useEffect(() => {
-    const controllers = controllersRef.current;
     loadSources();
-    return () => {
-      controllers.forEach((controller) => controller.stopStream());
-      controllers.clear();
-    };
   }, [loadSources]);
 
-  const registerController = useCallback((sourceId, controller) => {
-    if (controller) controllersRef.current.set(sourceId, controller);
-    else controllersRef.current.delete(sourceId);
-  }, []);
-
   const visibleSources = sources.filter((source) => cameraMatches(source, filters, bindings));
-  const readySources = visibleSources.filter((source) => source.is_enabled && (source.source_type === "webcam" ? bindings[source.id] : source.source_type === "ip_camera" && source.has_stream_url));
   const enabledSourceCount = visibleSources.filter((source) => source.is_enabled).length;
-
-  async function startAllStreams() {
-    if (!readySources.length) {
-      setError("No configured camera streams are available. Set up cameras in Monitoring first.");
-      return;
-    }
-    setError("");
-    await Promise.all(readySources.map((source) => controllersRef.current.get(source.id)?.startStream()));
-  }
-
-  function stopAllStreams() {
-    controllersRef.current.forEach((controller) => controller.stopStream());
-  }
 
   return <div className="page">
     <div className="page-actions"><Link className="button subtle" to="/monitoring"><Settings2 size={17} />Manage cameras</Link></div>
     <ErrorMessage message={error} />
     {loading ? <Loading label="Loading camera sources" /> : <>
       <FilterBar label="Camera Wall" value={filters} onChange={setFilters} onReset={() => setFilters({})} searchLabel="Search cameras" count={visibleSources.length} fields={cameraFields(sources, true)} />
-      {visibleSources.length < sources.length && <p className="camera-filter-note">Hidden streams keep running. Stop all stops every stream.</p>}
+      {visibleSources.length < sources.length && <p className="camera-filter-note">Hidden streams keep running.</p>}
       <section className="camera-wall-toolbar panel">
         <h2>{enabledSourceCount} enabled source{enabledSourceCount === 1 ? "" : "s"}</h2>
-        <div className="camera-wall-actions"><button className="button primary" type="button" onClick={startAllStreams}><MonitorPlay size={17} />Start all</button><button className="button subtle" type="button" onClick={stopAllStreams}><CircleStop size={17} />Stop all</button><button className="icon-button" type="button" title="Refresh sources" onClick={() => loadSources(true)} disabled={refreshing}><RefreshCw className={refreshing ? "spin" : ""} size={18} /></button></div>
+        <div className="camera-wall-actions"><button className="icon-button" type="button" title="Refresh sources" onClick={() => loadSources(true)} disabled={refreshing}><RefreshCw className={refreshing ? "spin" : ""} size={18} /></button></div>
       </section>
-      {sources.length ? <section className="camera-wall-grid">{sources.map((source) => <CameraWallTile key={source.id} source={source} hidden={!cameraMatches(source, filters, bindings)} deviceId={bindings[source.id] || ""} registerController={registerController} />)}{visibleSources.length === 0 && <Empty title="No matching cameras" />}</section> : <Empty title="No camera sources" detail="Add a browser camera or IP camera source from Monitoring to build the wall." />}
-      <section className="camera-wall-note"><Video size={18} /><span>Configure cameras and run detection in Monitoring. IP previews refresh every three seconds.</span></section>
+      {sources.length ? <section className="camera-wall-grid">{sources.map((source) => <CameraWallTile key={source.id} source={source} hidden={!cameraMatches(source, filters, bindings)} deviceId={bindings[source.id] || ""} />)}{visibleSources.length === 0 && <Empty title="No matching cameras" />}</section> : <Empty title="No camera sources" detail="Add a browser camera or IP camera source from Monitoring to build the wall." />}
+      <section className="camera-wall-note"><Video size={18} /><span>Enabled cameras connect automatically while Camera Wall is open. Configure cameras and run detection in Monitoring. IP previews refresh every three seconds.</span></section>
     </>}
   </div>;
 }

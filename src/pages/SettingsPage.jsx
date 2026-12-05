@@ -132,11 +132,11 @@ export default function SettingsPage() {
         <SettingsSection id="notification-settings" title="Notifications" icon={BellRing} hidden={!sectionMatches("notifications")}>
           <form onSubmit={(event) => saveAccount(event, "notifications", { desktop_alerts: desktopAlerts })}>
             <fieldset disabled={!!busy} className="settings-fields form-stack">
-              <label className="settings-toggle"><input type="checkbox" checked={desktopAlerts} onChange={(e) => { setDesktopAlerts(e.target.checked); clearFeedback("notifications"); }} /><span>Desktop camera alerts</span></label>
+              <label className="settings-toggle"><input type="checkbox" checked={desktopAlerts} onChange={(e) => { setDesktopAlerts(e.target.checked); clearFeedback("notifications"); }} /><span>Device camera alerts</span></label>
               <div className="settings-permission"><span>{permissionLabels[permission]}</span>{permission === "default" && <button type="button" className="button subtle small" disabled={requestingPermission} onClick={requestPermission}>{requestingPermission ? "Requesting..." : "Allow browser notifications"}</button>}</div>
               {permission === "denied" && <p className="settings-help">Allow notifications in your browser's site settings to receive desktop alerts.</p>}
               {permission === "unsupported" && <p className="settings-help">This browser cannot send desktop notifications. Try a supported browser over HTTPS or localhost.</p>}
-              <p className="settings-help">Requires browser permission and active monitoring. In-app alerts remain enabled.</p>
+              <p className="settings-help">Allow notifications on each device and keep this site open and signed in. A camera must be actively running detection. In-app alerts remain enabled.</p>
               <ErrorMessage message={feedback.notifications?.error} /><SuccessMessage message={feedback.notifications?.success} />
               <div className="form-actions"><ResetButton disabled={desktopAlerts === account.desktop_alerts || !!busy} onClick={() => { setDesktopAlerts(account.desktop_alerts); clearFeedback("notifications"); }} /><button className="button primary" disabled={desktopAlerts === account.desktop_alerts || !!busy}><Save size={16} />{busy === "notifications" ? "Saving..." : "Save notifications"}</button></div>
             </fieldset>

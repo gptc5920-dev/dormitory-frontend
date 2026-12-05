@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
-import { API_BASE } from "../api";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { api, API_BASE } from "../api";
 import { useAuth } from "./AuthContext";
 
 const CameraAlertsContext = createContext(null);
@@ -31,13 +31,39 @@ export function CameraAlertsProvider({ userKey, children }) {
   const notify = useCallback((alert) => {
     const now = Date.now();
     // Keep the cooldown across page changes and reloads as well as live scans.
-    if (alertsRef.current.some((item) => item.tag === alert.tag && now - Date.parse(item.createdAt) < 60_000)) return;
+    if (alertsRef.current.some((item) => (alert.incidentId && item.incidentId === alert.incidentId) || (item.tag === alert.tag && now - Date.parse(item.createdAt) < 60_000))) return;
     const entry = { ...alert, id: crypto.randomUUID(), createdAt: new Date(now).toISOString(), read: false };
     saveAlerts([entry, ...alertsRef.current].slice(0, MAX_ALERTS));
     if (desktopAlerts && window.Notification?.permission === "granted") {
-      try { new window.Notification(alert.title, { body: alert.detail, tag: alert.tag }); } catch { /* In-app warnings remain available. */ }
+      const options = { body: alert.detail, tag: alert.tag, data: { url: alert.incidentId ? `/incidents?incident=${alert.incidentId}` : "/monitoring" } };
+      if (navigator.serviceWorker && window.isSecureContext) {
+        navigator.serviceWorker.register("/notification-worker.js").then(() => navigator.serviceWorker.ready).then((registration) => registration.showNotification(alert.title, options)).catch(() => {});
+      } else {
+        try { new window.Notification(alert.title, options); } catch { /* In-app warnings remain available. */ }
+      }
     }
   }, [saveAlerts, desktopAlerts]);
+
+  useEffect(() => {
+    let active = true;
+    let timer;
+    let cursor = null;
+    async function poll() {
+      try {
+        const data = await api(`/incidents/alerts/${cursor === null ? "" : `?after=${cursor}`}`);
+        if (!active) return;
+        if (Number.isSafeInteger(data.cursor) && Array.isArray(data.results)) {
+          cursor = data.cursor;
+          for (const incident of data.results) {
+            notify({ title: "Camera activity needs review", detail: `${incident.incident_type.replaceAll("_", " ")} at ${incident.source_display || "camera"}. Review ${incident.reference}.`, tag: `incident-${incident.id}`, incidentId: incident.id });
+          }
+        }
+      } catch { /* Retry when the connection returns. */ }
+      if (active) timer = setTimeout(poll, 5000);
+    }
+    poll();
+    return () => { active = false; clearTimeout(timer); };
+  }, [notify]);
 
   const markRead = useCallback((id) => {
     saveAlerts(alertsRef.current.map((item) => item.id === id ? { ...item, read: true } : item));

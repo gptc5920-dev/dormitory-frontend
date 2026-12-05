@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("camera wall runs two webcams and an IP camera independently", async ({ page }) => {
+test("camera wall automatically starts configured cameras and keeps hidden streams active", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("dormitory_user", JSON.stringify({ username: "manager", role: "manager" }));
     localStorage.setItem("dormitory_camera_device_bindings", JSON.stringify({ 1: "cam-east", 2: "cam-west" }));
@@ -30,18 +30,15 @@ test("camera wall runs two webcams and an IP camera independently", async ({ pag
   });
 
   await page.goto("/camera-wall");
-  await page.getByRole("button", { name: "Start all", exact: true }).click();
   const tiles = page.locator(".camera-wall-tile");
   await expect(tiles).toHaveCount(3);
   await expect(tiles.locator(".camera-wall-live")).toHaveCount(3);
-  expect((await page.evaluate(() => window.openedCameras)).sort()).toEqual(["cam-east", "cam-west"]);
+  expect([...new Set(await page.evaluate(() => window.openedCameras))].sort()).toEqual(["cam-east", "cam-west"]);
   expect(ipRequests).toBeGreaterThanOrEqual(1);
 
-  await tiles.filter({ hasText: "East webcam" }).getByRole("button", { name: "Stop" }).click();
-  await expect(tiles.filter({ hasText: "East webcam" }).locator(".camera-wall-live")).toHaveCount(0);
-  await expect(tiles.locator(".camera-wall-live")).toHaveCount(2);
-  await page.getByRole("button", { name: "Stop all", exact: true }).click();
-  await expect(tiles.locator(".camera-wall-live")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Stop all" })).toHaveCount(0);
+  await page.getByLabel("Search cameras").fill("East");
+  await expect(tiles.locator(".camera-wall-live")).toHaveCount(3);
 });
 
 test("camera setup assigns a different browser device to each stream", async ({ page }) => {
