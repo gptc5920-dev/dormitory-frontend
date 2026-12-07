@@ -7,6 +7,7 @@ import { Empty, ErrorMessage, Loading, SuccessMessage } from "../components/Feed
 import Modal from "../components/Modal";
 import ResetButton from "../components/ResetButton";
 import FilterBar from "../components/FilterBar";
+import { Pagination, usePagination } from "../components/Pagination";
 import { incidentTypes as typeLabels, incidentStatuses, incidentTypeOptions, inDateRange, matchesSearch, matchesValue, optionsFor } from "../filters";
 
 
@@ -19,6 +20,7 @@ export default function IncidentsPage() {
   const [filters, setFilters] = useState({ status: "", type: "" });
   const [modal, setModal] = useState(null);
   const [selected, setSelected] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
   const [deleteReturnModal, setDeleteReturnModal] = useState(null);
   const [manual, setManual] = useState({ incident_type: "manual", details: "", room: "" });
   const [assign, setAssign] = useState({ tenant: "", notes: "" });
@@ -114,6 +116,7 @@ export default function IncidentsPage() {
       // Ignore any earlier list response that still contains the deleted incident.
       ++loadRequestRef.current;
       setItems((current) => current.filter((item) => item.id !== selected.id));
+      setSelectedIds((current) => current.filter((id) => id !== selected.id));
       setSuccess(`${selected.reference} deleted.`);
       closeDetail();
       setSelected(null);
@@ -126,21 +129,51 @@ export default function IncidentsPage() {
     }
   }
 
+  async function deleteSelected() {
+    if (!selectedIds.length || deletingRef.current) return;
+    deletingRef.current = true;
+    setSaving(true); setError(""); setSuccess("");
+    const targets = items.filter((item) => selectedIds.includes(item.id));
+    const results = await Promise.allSettled(targets.map((item) => api(`/incidents/${item.id}/`, { method: "DELETE" })));
+    const deletedIds = targets.filter((_, index) => results[index].status === "fulfilled").map((item) => item.id);
+    const failures = targets.filter((_, index) => results[index].status === "rejected");
+    ++loadRequestRef.current;
+    setItems((current) => current.filter((item) => !deletedIds.includes(item.id)));
+    setSelectedIds(failures.map((item) => item.id));
+    if (deletedIds.length) setSuccess(`${deletedIds.length} incident${deletedIds.length === 1 ? "" : "s"} deleted.`);
+    if (failures.length) {
+      const firstError = results.find((result) => result.status === "rejected").reason;
+      setError(`Could not delete ${failures.map((item) => item.reference).join(", ")}: ${firstError.message}`);
+    } else {
+      setModal(null);
+    }
+    await load();
+    deletingRef.current = false;
+    setSaving(false);
+  }
+
+  function changeFilters(next) {
+    setFilters(next);
+    setSelectedIds([]);
+  }
+
   const visibleItems = items.filter((item) => matchesSearch(filters.search, item.reference, item.details, item.source_display, item.assigned_tenant_name, typeLabels[item.incident_type])
     && matchesValue(filters.room, item.room ?? "none") && inDateRange(item.occurred_at, filters.date_from, filters.date_to));
+  const pagination = usePagination(visibleItems, JSON.stringify(filters));
+  const allVisibleSelected = pagination.items.length > 0 && pagination.items.every((item) => selectedIds.includes(item.id));
 
   return <div className="page">
-    <div className="page-actions"><button className="button primary" onClick={() => setModal("manual")}><Plus size={17} />Manual incident</button></div>
-    <FilterBar label="Incidents" value={filters} onChange={setFilters} onReset={() => { setFilters({}); setError(""); setSuccess(""); }} searchLabel="Search incidents" count={visibleItems.length} fields={[
+    <div className="page-actions">{selectedIds.length > 0 && <button className="button danger-button" onClick={() => { setError(""); setSuccess(""); setModal("deleteSelected"); }}><Trash2 size={17} />Delete selected ({selectedIds.length})</button>}<button className="button primary" onClick={() => setModal("manual")}><Plus size={17} />Manual incident</button></div>
+    <FilterBar label="Incidents" value={filters} onChange={changeFilters} onReset={() => { changeFilters({}); setError(""); setSuccess(""); }} searchLabel="Search incidents" count={visibleItems.length} fields={[
       { key: "status", label: "Incident status", all: "All statuses", options: incidentStatuses },
       { key: "type", label: "Detection type", all: "All types", options: incidentTypeOptions },
       { key: "room", label: "Incident room", all: "All rooms", options: [{ value: "none", label: "Common area" }, ...optionsFor([...rooms.map((room) => ({ room: room.id, room_number: room.number })), ...items], (item) => item.room, (item) => `Room ${item.room_number ?? item.room}`)] },
       { key: "date_from", label: "Incident from date", type: "date" }, { key: "date_to", label: "Incident to date", type: "date" },
     ]} />
     <ErrorMessage message={!modal ? error : ""} /><SuccessMessage message={success} />
-    {loading ? <Loading /> : visibleItems.length === 0 ? <Empty title="No incidents found" detail="The selected queue is clear." /> : <section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Reference</th><th>Incident</th><th>Source / room</th><th>Confidence</th><th>Occurred</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
-      {visibleItems.map((item) => <tr key={item.id}><td className="mono">{item.reference}</td><td><strong>{typeLabels[item.incident_type]}</strong><small className="cell-detail">{item.details}</small></td><td>{item.room_number ? `Room ${item.room_number}` : item.source_display}</td><td>{item.confidence == null ? "-" : `${Math.round(item.confidence * 100)}%`}</td><td>{formatDate(item.occurred_at)}</td><td><span className={`status ${item.status}`}>{item.status}</span></td><td><div className="row-actions"><button className="icon-button" title="Review incident" onClick={() => inspect(item)}><Eye size={17} /></button><button className="icon-button" title="Delete incident" aria-label={`Delete ${item.reference}`} onClick={() => confirmDelete(item)}><Trash2 size={17} /></button></div></td></tr>)}
-    </tbody></table></div></section>}
+    {loading ? <Loading /> : visibleItems.length === 0 ? <Empty title="No incidents found" detail="The selected queue is clear." /> : <section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th><input type="checkbox" aria-label="Select all incidents on this page" checked={allVisibleSelected} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...new Set([...current, ...pagination.items.map((item) => item.id)])] : current.filter((id) => !pagination.items.some((item) => item.id === id)))} /></th><th>Reference</th><th>Incident</th><th>Source / room</th><th>Confidence</th><th>Occurred</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
+      {pagination.items.map((item) => <tr key={item.id}><td><input type="checkbox" aria-label={`Select ${item.reference}`} checked={selectedIds.includes(item.id)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /></td><td className="mono">{item.reference}</td><td><strong>{typeLabels[item.incident_type]}</strong><small className="cell-detail">{item.details}</small></td><td>{item.room_number ? `Room ${item.room_number}` : item.source_display}</td><td>{item.confidence == null ? "-" : `${Math.round(item.confidence * 100)}%`}</td><td>{formatDate(item.occurred_at)}</td><td><span className={`status ${item.status}`}>{item.status}</span></td><td><div className="row-actions"><button className="icon-button" title="Review incident" onClick={() => inspect(item)}><Eye size={17} /></button><button className="icon-button" title="Delete incident" aria-label={`Delete ${item.reference}`} onClick={() => confirmDelete(item)}><Trash2 size={17} /></button></div></td></tr>)}
+    </tbody></table></div><Pagination pagination={pagination} label="Incidents" /></section>}
 
     {modal === "manual" && <Modal title="Record manual incident" onClose={() => setModal(null)}><form className="form-grid" onSubmit={createManual}>
       <label>Incident type<select value={manual.incident_type} onChange={(e) => setManual({ ...manual, incident_type: e.target.value })}>{Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -163,6 +196,13 @@ export default function IncidentsPage() {
         {["new", "reviewed", "verified"].includes(selected.status) && <button className="button danger-button" onClick={() => action(selected, "dismiss", { notes: "Dismissed by manager." })}><X size={17} />Dismiss</button>}
         {selected.status === "verified" && <button className="button primary" onClick={() => setModal("assign")}><Link2 size={17} />Assign occupant</button>}
       </div>
+    </Modal>}
+
+    {modal === "deleteSelected" && <Modal title={`Delete ${selectedIds.length} selected incident${selectedIds.length === 1 ? "" : "s"}?`} onClose={() => setModal(null)} closeDisabled={saving}>
+      <p>Permanently delete {selectedIds.length} selected incident{selectedIds.length === 1 ? "" : "s"}? This cannot be undone.</p>
+      <p className="muted">Linked warnings and violations will be kept, with their incident links removed.</p>
+      <ErrorMessage message={error} />
+      <div className="form-actions"><button type="button" className="button subtle" onClick={() => setModal(null)} disabled={saving}>Cancel</button><button type="button" className="button danger-button" onClick={deleteSelected} disabled={saving}><Trash2 size={17} />{saving ? "Deleting..." : "Delete selected incidents"}</button></div>
     </Modal>}
 
     {modal === "delete" && selected && <Modal title={`Delete ${selected.reference}?`} onClose={cancelDelete} closeDisabled={saving}>

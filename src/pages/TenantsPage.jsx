@@ -6,6 +6,7 @@ import Modal from "../components/Modal";
 import TenantFaceCapture from "../components/TenantFaceCapture";
 import ResetButton from "../components/ResetButton";
 import FilterBar from "../components/FilterBar";
+import { Pagination, usePagination } from "../components/Pagination";
 import { activeOptions, inDateRange, matchesSearch, matchesValue, optionsFor } from "../filters";
 
 const blank = { first_name: "", last_name: "", email: "", phone: "", emergency_contact: "", room: "", move_in_date: "", notes: "", is_active: true };
@@ -191,6 +192,7 @@ export default function TenantsPage() {
     && (!filters.registration || Boolean(item.has_face_photo) === (filters.registration === "registered"))
     && inDateRange(item.move_in_date, filters.date_from, filters.date_to));
 
+  const pagination = usePagination(visibleItems, JSON.stringify(filters));
   return <div className="page tenant-page">
     <div className="page-actions"><button className="button primary" onClick={() => open()}><Plus size={17} />Enroll occupant</button></div>
     <FilterBar label="Occupants" value={filters} onChange={setFilters} onReset={() => { setFilters({}); setNotice(""); }} searchLabel="Search occupants by name, reference, or email" count={visibleItems.length} fields={[
@@ -202,8 +204,8 @@ export default function TenantsPage() {
     <ErrorMessage message={!form && !faceTenant ? error : ""} />
     <SuccessMessage message={notice} />
     {loading ? <Loading /> : visibleItems.length === 0 ? <Empty title="No occupants found" detail="Adjust the search or enroll an occupant." /> : <section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Occupant</th><th>Reference</th><th>Room</th><th>Contact</th><th>Move in</th><th>Status</th><th>Face</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
-      {visibleItems.map((item) => <tr key={item.id}><td><div className="person-cell"><span>{item.has_face_photo ? <Camera size={17} /> : <UserRound size={17} />}</span><strong>{item.full_name}</strong></div></td><td className="mono">{item.reference}</td><td>Room {item.room_number}</td><td>{item.email || item.phone || "-"}</td><td>{item.move_in_date ? formatDate(item.move_in_date, false) : "-"}</td><td><span className={`status ${item.is_active ? "verified" : "dismissed"}`}>{item.is_active ? "active" : "inactive"}</span></td><td>{item.has_face_photo ? "Enrolled" : "Not enrolled"}</td><td><div className="row-actions"><button className="icon-button" title={item.has_face_photo ? `Update face for ${item.full_name}` : `Enroll face for ${item.full_name}`} aria-label={item.has_face_photo ? `Update face for ${item.full_name}` : `Enroll face for ${item.full_name}`} onClick={() => openFace(item)}><Camera size={17} /></button><button className="icon-button" title="View history" onClick={() => showHistory(item)}><Eye size={17} /></button><button className="icon-button" title="Edit occupant" onClick={() => open(item)}><Edit3 size={17} /></button></div></td></tr>)}
-    </tbody></table></div></section>}
+      {pagination.items.map((item) => <tr key={item.id}><td><div className="person-cell"><span>{item.has_face_photo ? <Camera size={17} /> : <UserRound size={17} />}</span><strong>{item.full_name}</strong></div></td><td className="mono">{item.reference}</td><td>Room {item.room_number}</td><td>{item.email || item.phone || "-"}</td><td>{item.move_in_date ? formatDate(item.move_in_date, false) : "-"}</td><td><span className={`status ${item.is_active ? "verified" : "dismissed"}`}>{item.is_active ? "active" : "inactive"}</span></td><td>{item.has_face_photo ? "Enrolled" : "Not enrolled"}</td><td><div className="row-actions"><button className="icon-button" title={item.has_face_photo ? `Update face for ${item.full_name}` : `Enroll face for ${item.full_name}`} aria-label={item.has_face_photo ? `Update face for ${item.full_name}` : `Enroll face for ${item.full_name}`} onClick={() => openFace(item)}><Camera size={17} /></button><button className="icon-button" title="View history" onClick={() => showHistory(item)}><Eye size={17} /></button><button className="icon-button" title="Edit occupant" onClick={() => open(item)}><Edit3 size={17} /></button></div></td></tr>)}
+    </tbody></table></div><Pagination pagination={pagination} label="Occupants" /></section>}
     {form && <Modal title={editing ? `Edit ${editing.full_name}` : "Enroll occupant"} onClose={closeForm} wide>
       <form className="form-grid" onSubmit={save}>
         <label>First name<input value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} required /></label>

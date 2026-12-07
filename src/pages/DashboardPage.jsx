@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { api, formatDate } from "../api";
 import { Empty, ErrorMessage, Loading } from "../components/Feedback";
 import FilterBar from "../components/FilterBar";
+import { Pagination, usePagination } from "../components/Pagination";
 import { incidentStatuses, incidentTypeOptions, incidentTypes, matchesSearch, matchesValue } from "../filters";
 
 const cards = [
@@ -31,6 +32,8 @@ export default function DashboardPage() {
   const visibleIncidents = (data?.recent_incidents || []).filter((item) => matchesSearch(filters.search, item.reference, item.details, item.source_display, item.room_number, incidentTypes[item.incident_type])
     && matchesValue(filters.status, item.status) && matchesValue(filters.type, item.incident_type));
 
+  const pagination = usePagination(visibleIncidents, JSON.stringify(filters));
+
   return <div className="page dashboard-page">
     <ErrorMessage message={error} />
     {!data && loading ? <Loading label="Loading residence overview" /> : data && <>
@@ -45,8 +48,9 @@ export default function DashboardPage() {
             { key: "type", label: "Recent detection type", all: "All types", options: incidentTypeOptions },
           ]} />
           {visibleIncidents.length === 0 ? <Empty title={data.recent_incidents.length ? "No matching incidents" : "No incidents yet"} /> : <div className="table-scroll"><table><thead><tr><th>Incident</th><th>Location</th><th>Status</th><th>Occurred</th></tr></thead><tbody>
-            {visibleIncidents.map((incident) => <tr key={incident.id}><td><strong className="incident-name">{incident.incident_type.replaceAll("_", " ")}</strong><span className="cell-detail mono">{incident.reference}</span></td><td>{incident.room_number ? `Room ${incident.room_number}` : incident.source_display}</td><td><span className={`status ${incident.status}`}>{incident.status}</span></td><td>{formatDate(incident.occurred_at)}</td></tr>)}
+            {pagination.items.map((incident) => <tr key={incident.id}><td><strong className="incident-name">{incident.incident_type.replaceAll("_", " ")}</strong><span className="cell-detail mono">{incident.reference}</span></td><td>{incident.room_number ? `Room ${incident.room_number}` : incident.source_display}</td><td><span className={`status ${incident.status}`}>{incident.status}</span></td><td>{formatDate(incident.occurred_at)}</td></tr>)}
           </tbody></table></div>}
+          <Pagination pagination={pagination} label="Recent incidents" />
           <Link to="/incidents" className="panel-footer">{data.pending_incidents ? `${data.pending_incidents} incidents awaiting review` : "No incidents awaiting review"}<ArrowRight size={16} /></Link>
         </div>
         <aside className="dashboard-side">

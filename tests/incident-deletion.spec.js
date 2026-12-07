@@ -126,3 +126,42 @@ test("pending deletion blocks duplicate submissions and closing the dialog on mo
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: `${incident.reference} deleted.` })).toBeVisible();
 });
+
+test("selects visible incidents and reports partial deletion failures", async ({ page }) => {
+  let items = [incident, { ...incident, id: 32, reference: "INC-2026-0032" }, { ...incident, id: 33, reference: "INC-2026-0033", details: "Other" }];
+  const deletes = [];
+  await page.addInitScript(() => {
+    localStorage.setItem("dormitory_user", JSON.stringify({ id: 8, username: "manager", role: "manager" }));
+    localStorage.setItem("dormitory_token", "test-token");
+  });
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/incidents/") return route.fulfill({ json: items });
+    const match = path.match(/^\/api\/incidents\/(\d+)\/$/);
+    if (match && route.request().method() === "DELETE") {
+      const id = Number(match[1]); deletes.push(id);
+      if (id === 32) return route.fulfill({ status: 403, json: { detail: "Deletion denied." } });
+      items = items.filter((item) => item.id !== id);
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("/incidents");
+  await page.getByLabel("Search incidents").fill("Noise");
+  await page.getByLabel("Select all incidents on this page").check();
+  await page.getByRole("button", { name: "Delete selected (2)" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toHaveAccessibleName("Delete 2 selected incidents?");
+  await expect(dialog).toContainText("This cannot be undone");
+  expect(deletes).toHaveLength(0);
+  await dialog.getByRole("button", { name: "Delete selected incidents" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("INC-2026-0032");
+  await expect(dialog.getByRole("alert")).toContainText("Deletion denied");
+  expect(deletes.sort()).toEqual([31, 32]);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("cell", { name: "INC-2026-0031" })).toHaveCount(0);
+  await expect(page.getByLabel("Select INC-2026-0032")).toBeChecked();
+  await page.getByLabel("Search incidents").fill("");
+  await expect(page.getByLabel("Select INC-2026-0032")).not.toBeChecked();
+  await expect(page.getByRole("cell", { name: "INC-2026-0033", exact: true })).toBeVisible();
+});

@@ -1,0 +1,2 @@
+﻿.table-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: .8rem; }
+.table-pagination > div { display: flex; align-items: center; gap: 10px; }

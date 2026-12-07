@@ -5,6 +5,7 @@ import { Empty, ErrorMessage, Loading, SuccessMessage } from "../components/Feed
 import Modal from "../components/Modal";
 import ResetButton from "../components/ResetButton";
 import FilterBar from "../components/FilterBar";
+import { Pagination, usePagination } from "../components/Pagination";
 import { inDateRange, matchesSearch, matchesValue, optionsFor } from "../filters";
 
 const blankWarning = { tenant: "", rule: "", incident: "", message: "" };
@@ -82,6 +83,7 @@ export default function RecordsPage() {
     && inDateRange(item.issued_at || item.recorded_at, filters.date_from, filters.date_to);
   const visibleWarnings = warnings.filter((item) => matchesRecord(item) && matchesValue(filters.acknowledged, item.acknowledged));
   const visibleViolations = violations.filter((item) => matchesRecord(item) && matchesValue(filters.evidence, Boolean(item.evidence)));
+  const pagination = usePagination(tab === "warnings" ? visibleWarnings : visibleViolations, `${tab}:${JSON.stringify(filters)}`);
   const recordOptions = [...warnings, ...violations];
 
   return <div className="page">
@@ -95,10 +97,10 @@ export default function RecordsPage() {
     ]} />
     <ErrorMessage message={!modal ? error : ""} /><SuccessMessage message={success} />
     {loading ? <Loading /> : tab === "warnings" ? (visibleWarnings.length === 0 ? <Empty title="No warnings found" /> : <section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Reference</th><th>Occupant</th><th>Rule</th><th>Message</th><th>Issued</th><th>Status</th></tr></thead><tbody>
-      {visibleWarnings.map((item) => <tr key={item.id}><td className="mono">{item.reference}</td><td><strong>{item.tenant_name}</strong><small className="cell-detail">{item.tenant_reference}</small></td><td><span className="mono">{item.rule_code}</span><small className="cell-detail">{item.rule_title}</small></td><td>{item.message}</td><td>{formatDate(item.issued_at)}</td><td><span className={`status ${item.acknowledged ? "verified" : "reviewed"}`}>{item.acknowledged ? "acknowledged" : "issued"}</span></td></tr>)}
-    </tbody></table></div></section>) : (visibleViolations.length === 0 ? <Empty title="No violations found" /> : <section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Reference</th><th>Occupant</th><th>Rule</th><th>Description</th><th>Action</th><th>Evidence</th><th>Recorded</th></tr></thead><tbody>
-      {visibleViolations.map((item) => <tr key={item.id}><td className="mono">{item.reference}</td><td><strong>{item.tenant_name}</strong><small className="cell-detail">{item.tenant_reference}</small></td><td><span className="mono">{item.rule_code}</span><small className="cell-detail">{item.rule_title}</small></td><td>{item.description}</td><td>{item.action_taken || "-"}</td><td>{item.evidence ? <a className="evidence-link" href={assetUrl(item.evidence)} target="_blank" rel="noreferrer"><FilePlus2 size={16} />View</a> : "-"}</td><td>{formatDate(item.recorded_at)}</td></tr>)}
-    </tbody></table></div></section>)}
+      {pagination.items.map((item) => <tr key={item.id}><td className="mono">{item.reference}</td><td><strong>{item.tenant_name}</strong><small className="cell-detail">{item.tenant_reference}</small></td><td><span className="mono">{item.rule_code}</span><small className="cell-detail">{item.rule_title}</small></td><td>{item.message}</td><td>{formatDate(item.issued_at)}</td><td><span className={`status ${item.acknowledged ? "verified" : "reviewed"}`}>{item.acknowledged ? "acknowledged" : "issued"}</span></td></tr>)}
+    </tbody></table></div><Pagination pagination={pagination} label={tab === "warnings" ? "Warnings" : "Violations"} /></section>) : (visibleViolations.length === 0 ? <Empty title="No violations found" /> : <section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Reference</th><th>Occupant</th><th>Rule</th><th>Description</th><th>Action</th><th>Evidence</th><th>Recorded</th></tr></thead><tbody>
+      {pagination.items.map((item) => <tr key={item.id}><td className="mono">{item.reference}</td><td><strong>{item.tenant_name}</strong><small className="cell-detail">{item.tenant_reference}</small></td><td><span className="mono">{item.rule_code}</span><small className="cell-detail">{item.rule_title}</small></td><td>{item.description}</td><td>{item.action_taken || "-"}</td><td>{item.evidence ? <a className="evidence-link" href={assetUrl(item.evidence)} target="_blank" rel="noreferrer"><FilePlus2 size={16} />View</a> : "-"}</td><td>{formatDate(item.recorded_at)}</td></tr>)}
+    </tbody></table></div><Pagination pagination={pagination} label={tab === "warnings" ? "Warnings" : "Violations"} /></section>)}
 
     {modal === "warning" && <Modal title="Issue warning" onClose={() => setModal(null)}><form className="form-stack" onSubmit={createWarning}>
       <label>Verified incident (optional)<select value={warningForm.incident} onChange={(e) => chooseIncident(warningForm, setWarningForm, e.target.value)}><option value="">No linked incident</option>{incidents.map((item) => <option key={item.id} value={item.id}>{item.reference} · {item.assigned_tenant_name}</option>)}</select></label>

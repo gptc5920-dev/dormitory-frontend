@@ -5,6 +5,7 @@ import { Empty, ErrorMessage, Loading } from "../components/Feedback";
 import Modal from "../components/Modal";
 import ResetButton from "../components/ResetButton";
 import FilterBar from "../components/FilterBar";
+import { Pagination, usePagination } from "../components/Pagination";
 import { activeOptions, matchesSearch, matchesValue, optionsFor } from "../filters";
 
 const blank = { code: "", title: "", category: "Conduct", description: "", severity: "medium", is_active: true };
@@ -31,6 +32,7 @@ export default function RulesPage() {
   }
   const visibleItems = items.filter((item) => matchesSearch(filters.search, item.code, item.title, item.description)
     && matchesValue(filters.active, item.is_active) && matchesValue(filters.category, item.category) && matchesValue(filters.severity, item.severity));
+  const pagination = usePagination(visibleItems, JSON.stringify(filters));
   return <div className="page">
     <div className="page-actions"><button className="button primary" onClick={() => open()}><Plus size={17} />Add rule</button></div>
     <FilterBar label="Rules" value={filters} onChange={setFilters} onReset={() => setFilters({})} searchLabel="Search rules" count={visibleItems.length} fields={[
@@ -40,8 +42,8 @@ export default function RulesPage() {
     ]} />
     <ErrorMessage message={!form ? error : ""} />
     {loading ? <Loading /> : visibleItems.length === 0 ? <Empty title={items.length ? "No matching rules" : "No rules configured"} /> : <section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Code</th><th>Rule</th><th>Category</th><th>Severity</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
-      {visibleItems.map((item) => <tr key={item.id}><td className="mono">{item.code}</td><td><strong>{item.title}</strong><small className="cell-detail">{item.description}</small></td><td>{item.category}</td><td><span className={`severity ${item.severity}`}>{item.severity}</span></td><td><span className={`status ${item.is_active ? "verified" : "dismissed"}`}>{item.is_active ? "active" : "inactive"}</span></td><td><button className="icon-button" title="Edit rule" onClick={() => open(item)}><Edit3 size={17} /></button></td></tr>)}
-    </tbody></table></div></section>}
+      {pagination.items.map((item) => <tr key={item.id}><td className="mono">{item.code}</td><td><strong>{item.title}</strong><small className="cell-detail">{item.description}</small></td><td>{item.category}</td><td><span className={`severity ${item.severity}`}>{item.severity}</span></td><td><span className={`status ${item.is_active ? "verified" : "dismissed"}`}>{item.is_active ? "active" : "inactive"}</span></td><td><button className="icon-button" title="Edit rule" onClick={() => open(item)}><Edit3 size={17} /></button></td></tr>)}
+    </tbody></table></div><Pagination pagination={pagination} label="Rules" /></section>}
     {form && <Modal title={editing ? `Edit ${editing.code}` : "Add dormitory rule"} onClose={() => { setForm(null); setEditing(null); }}>
       <form className="form-grid" onSubmit={save}>
         <label>Rule code<input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="DR-005" required /></label>
