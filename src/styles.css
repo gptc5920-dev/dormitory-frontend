@@ -259,20 +259,24 @@ input[type="file"] { padding: 7px; }
 .model-banner span { margin-top: 3px; font-size: .72rem; line-height: 1.4; }
 .camera-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 16px; padding: 16px 18px; }
 .camera-toolbar h2, .camera-setup h2 { margin-bottom: 4px; }
-.camera-toolbar > div > span, .camera-setup-heading > div > span { color: var(--muted); font-size: .74rem; }
+.camera-toolbar-summary > div > span, .camera-setup-heading > div > span { color: var(--muted); font-size: .74rem; }
 .camera-toolbar-actions, .camera-card-actions, .camera-stream-controls, .camera-setup-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .camera-stream-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--camera-tile-width, 360px)), min(100%, var(--camera-tile-width, 360px)))); gap: 16px; }
 .camera-size-control { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: .75rem; }
 .camera-size-control select { width: auto; min-width: 110px; }
 .camera-stream-card { min-width: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.camera-stream-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 15px; border-bottom: 1px solid #e4e8e6; }
-.camera-stream-heading h2 { margin-bottom: 3px; font-size: .95rem; }
-.camera-stream-heading > div > span { color: var(--muted); font-size: .71rem; }
-.camera-card-actions { flex-wrap: nowrap; }
+.camera-toolbar-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 16px 24px; min-width: 0; }
+.camera-stream-heading { display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 4px; height: 140px; padding: 12px 15px 8px; border-bottom: 1px solid #e4e8e6; }
+.camera-stream-info { min-width: 0; overflow: hidden; }
+.camera-stream-heading h2 { margin-bottom: 3px; font-size: .95rem; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.camera-stream-info > span { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--muted); font-size: .71rem; line-height: 1.4; overflow-wrap: anywhere; }
+.camera-card-actions { flex-wrap: nowrap; justify-content: space-between; min-width: 0; }
+.camera-card-actions .status { max-width: calc(100% - 48px); overflow: hidden; text-overflow: ellipsis; }
+.camera-stream-note { margin: 10px 15px 0; color: var(--muted); font-size: .72rem; line-height: 1.45; overflow-wrap: anywhere; }
 .camera-stage { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #151b19; transition: box-shadow .2s ease; }
 .camera-stage.is-scanning { box-shadow: inset 0 0 0 2px rgba(67, 196, 151, .55); }
 .camera-stage video, .camera-stage img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; }
-.camera-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 11px; color: #8d9b96; }
+.camera-placeholder { padding: 12px; text-align: center; position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 11px; color: #8d9b96; }
 .camera-placeholder strong { color: #c5cfcb; font-size: .85rem; }
 .camera-placeholder span { max-width: 240px; color: #8d9b96; font-size: .72rem; line-height: 1.45; text-align: center; }
 .live-indicator { position: absolute; top: 13px; left: 13px; display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; color: #fff; background: rgba(20, 29, 26, .82); border-radius: 4px; font-size: .68rem; font-weight: 680; }

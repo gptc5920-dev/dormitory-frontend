@@ -279,7 +279,7 @@ function CameraStream({ source, deviceId, onConfigure, registerController, onUnk
 
   return <article className={`camera-stream-card${hidden ? " hidden" : ""}`}>
     <header className="camera-stream-heading">
-      <div><h2>{source.name}</h2><span>{source.location}{source.room_number ? ` · Room ${source.room_number}` : ""}</span></div>
+      <div className="camera-stream-info"><h2 title={source.name}>{source.name}</h2><span>{source.location}{source.room_number ? ` · Room ${source.room_number}` : ""}</span></div>
       <div className="camera-card-actions">
         <span className={`status ${cameraOn || remoteImage ? "verified" : "reviewed"}`}>{cameraOn ? "Live" : remoteImage ? "Shared preview" : deviceId ? "Ready" : "Waiting for camera"}</span>
         <button className="icon-button" type="button" title={`Configure ${source.name}`} onClick={() => onConfigure(source)}><Settings2 size={17} /></button>
@@ -320,7 +320,7 @@ function CameraStream({ source, deviceId, onConfigure, registerController, onUnk
         <button className="button subtle" type="button" onClick={stopCamera}><CircleStop size={17} />Stop stream</button>
       </>}
     </div>
-    {!deviceId && remoteImage && <p className="muted">Shared preview. Camera and detection controls are on the connected device.</p>}
+    {!deviceId && remoteImage && <p className="camera-stream-note">Shared preview. Camera and detection controls are on the connected device.</p>}
     {error && <p className="camera-error">{error}</p>}
     {sharingError && <p className="camera-error">Unable to share preview: {sharingError}</p>}
     {remoteError && <p className="camera-error">Unable to load shared preview: {remoteError}</p>}
@@ -583,7 +583,7 @@ export default function MonitoringPage() {
       <FilterBar label="Monitoring" value={filters} onChange={setFilters} onReset={() => setFilters({})} searchLabel="Search cameras" count={visibleSources.length} fields={cameraFields(browserSources)} />
       {visibleSources.length < browserSources.length && <p className="camera-filter-note">Hidden streams keep running. Stop all stops every stream.</p>}
       <section className="camera-toolbar panel">
-        <div><h2>{configuredCount} of {visibleSources.length} source{visibleSources.length === 1 ? "" : "s"} configured</h2><span>Detection starts with each stream.</span><CameraSizeControl size={cameraSize.size} onChange={cameraSize.changeSize} /></div>
+        <div className="camera-toolbar-summary"><div><h2>{configuredCount} of {visibleSources.length} source{visibleSources.length === 1 ? "" : "s"} configured</h2><span>Detection starts with each stream.</span></div><CameraSizeControl size={cameraSize.size} onChange={cameraSize.changeSize} /></div>
         <div className="camera-toolbar-actions"><button className="button primary" type="button" onClick={() => configureCamera()}><Plus size={17} />Set up camera</button><button className="button subtle" type="button" disabled={!configuredCount} onClick={startAllStreams}><MonitorPlay size={17} />Start all streams</button><button className="button subtle" type="button" onClick={stopAllStreams}><CircleStop size={17} />Stop all</button>{desktopAlerts && desktopPermission === "default" && <button className="button subtle" type="button" onClick={enableDesktopAlerts}><BellRing size={17} />Enable desktop alerts</button>}{desktopAlerts && desktopPermission === "granted" && <span className="status verified">Desktop alerts on</span>}{!desktopAlerts && <Link className="button subtle" to="/settings">Desktop alerts off</Link>}</div>
       </section>
       <section className="camera-stream-grid" style={cameraSize.style}>

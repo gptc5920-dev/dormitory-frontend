@@ -73,8 +73,8 @@ export default function NetworkCameraStream({ source, onConfigure, registerContr
 
   return <article className={`camera-stream-card${hidden ? " hidden" : ""}`}>
     <header className="camera-stream-heading">
-      <div><h2>{source.name}</h2><span>{source.location} · Wi-Fi / IP CCTV</span></div>
-      <div className="camera-card-actions"><span className="status">{state}</span><button className="button subtle" onClick={() => onConfigure(source)} aria-label={`Configure ${source.name}`}><Settings2 size={17} aria-hidden="true" />Configure</button></div>
+      <div className="camera-stream-info"><h2 title={source.name}>{source.name}</h2><span>{source.location} · Wi-Fi / IP CCTV</span></div>
+      <div className="camera-card-actions"><span className="status">{state}</span><button className="icon-button" type="button" title={`Configure ${source.name}`} onClick={() => onConfigure(source)} aria-label={`Configure ${source.name}`}><Settings2 size={17} aria-hidden="true" /></button></div>
     </header>
     <div className="camera-stage">
       {image ? <img src={image} alt={`${source.name} CCTV preview`} style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : <div className="camera-placeholder"><Wifi size={38} aria-hidden="true" /><strong>{state === "Connecting" ? "Connecting to CCTV…" : "Wi-Fi CCTV ready"}</strong><span>Server must be able to reach the camera.</span></div>}
@@ -85,7 +85,7 @@ export default function NetworkCameraStream({ source, onConfigure, registerContr
         <button className="button primary" disabled={state !== "Live"} onClick={() => { detect.current = !detect.current; detectionSession.current += 1; if (!detect.current) resetUnknownFaceTracker(unknownFaceRef.current); setScanning(detect.current); }}>{scanning ? <CircleStop size={17} aria-hidden="true" /> : <ScanLine size={17} aria-hidden="true" />}{scanning ? "Stop detection" : "Start detection"}</button>
       </>}
     </div>
-    <p className="muted">Detection starts automatically with the stream. Frames refresh 3 seconds after each response.</p>
+    <p className="camera-stream-note">Detection starts automatically with the stream. Frames refresh 3 seconds after each response.</p>
     {error && <p className="camera-error">{error}</p>}
     <div className="camera-result"><strong>Latest scan</strong><span>{result ? result.detections.map(item => item.label).join(", ") || "No target cues detected" : "No frame analyzed yet."}</span>{result?.faces?.length > 0 && <small>Faces: {result.faces.map((face) => face.tenant_name ? `Possible match: ${face.tenant_name}` : "Unknown").join(", ")}. Confirm any match before acting.</small>}{result?.face_recognition_error && <small>Face matching unavailable: {result.face_recognition_error}</small>}{result && <small>{result.incidents_created.length} new incident(s) created.</small>}</div>
   </article>;
