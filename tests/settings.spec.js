@@ -115,11 +115,11 @@ for (const desktopAlerts of [true, false]) {
     await mockSettings(page);
     await page.goto("/settings");
     if (!desktopAlerts) {
-      await page.getByLabel("Desktop camera alerts").uncheck();
+      await page.getByLabel("Device camera alerts").uncheck();
       await page.getByRole("button", { name: "Save notifications" }).click();
       await expect(page.getByRole("status")).toHaveText("Notification preference saved.");
       await page.reload();
-      await expect(page.getByLabel("Desktop camera alerts")).not.toBeChecked();
+      await expect(page.getByLabel("Device camera alerts")).not.toBeChecked();
     }
     await page.getByRole("link", { name: "Monitoring", exact: true }).click();
     await page.locator(".camera-stream-card").getByRole("button", { name: "Start stream", exact: true }).click();

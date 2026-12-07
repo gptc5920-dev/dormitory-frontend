@@ -571,7 +571,6 @@ export default function MonitoringPage() {
   const assignableDevices = devices.filter((device) => !Object.entries(bindings).some(([sourceId, boundDevice]) => Number(sourceId) !== cameraForm.id && boundDevice === device.deviceId));
 
   return <div className="page">
-    <div className="page-actions"><div className="camera-toolbar-actions"><span className={`status ${status?.capabilities?.bottle?.ready ? "verified" : "reviewed"}`}>{status?.capabilities?.bottle?.ready ? "Bottle detection ready" : status ? "Check detection setup" : "Checking detection"}</span><button type="button" className="button subtle small" disabled={!status} onClick={() => setDetectorInfoOpen(true)}><ScanLine size={16} />Detection details</button></div></div>
     <ErrorMessage message={setupOpen ? "" : error} />
     <SuccessMessage message={success} />
     {!status ? <Loading label="Checking detector" /> : <>
@@ -583,7 +582,17 @@ export default function MonitoringPage() {
       <FilterBar label="Monitoring" value={filters} onChange={setFilters} onReset={() => setFilters({})} searchLabel="Search cameras" count={visibleSources.length} fields={cameraFields(browserSources)} />
       {visibleSources.length < browserSources.length && <p className="camera-filter-note">Hidden streams keep running. Stop all stops every stream.</p>}
       <section className="camera-toolbar panel">
-        <div className="camera-toolbar-summary"><div><h2>{configuredCount} of {visibleSources.length} source{visibleSources.length === 1 ? "" : "s"} configured</h2><span>Detection starts with each stream.</span></div><CameraSizeControl size={cameraSize.size} onChange={cameraSize.changeSize} /></div>
+        <div className="camera-toolbar-summary">
+          <div>
+            <h2>{configuredCount} of {visibleSources.length} source{visibleSources.length === 1 ? "" : "s"} configured</h2>
+            <span>Detection starts with each stream.</span>
+            <div className="camera-detection-controls">
+              <span className={`status ${status.capabilities?.bottle?.ready ? "verified" : "reviewed"}`}>{status.capabilities?.bottle?.ready ? "Bottle detection ready" : "Check detection setup"}</span>
+              <button type="button" className="button subtle small" onClick={() => setDetectorInfoOpen(true)}><ScanLine size={16} />Detection details</button>
+            </div>
+          </div>
+          <CameraSizeControl size={cameraSize.size} onChange={cameraSize.changeSize} />
+        </div>
         <div className="camera-toolbar-actions"><button className="button primary" type="button" onClick={() => configureCamera()}><Plus size={17} />Set up camera</button><button className="button subtle" type="button" disabled={!configuredCount} onClick={startAllStreams}><MonitorPlay size={17} />Start all streams</button><button className="button subtle" type="button" onClick={stopAllStreams}><CircleStop size={17} />Stop all</button>{desktopAlerts && desktopPermission === "default" && <button className="button subtle" type="button" onClick={enableDesktopAlerts}><BellRing size={17} />Enable desktop alerts</button>}{desktopAlerts && desktopPermission === "granted" && <span className="status verified">Desktop alerts on</span>}{!desktopAlerts && <Link className="button subtle" to="/settings">Desktop alerts off</Link>}</div>
       </section>
       <section className="camera-stream-grid" style={cameraSize.style}>

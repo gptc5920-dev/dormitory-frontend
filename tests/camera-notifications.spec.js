@@ -33,7 +33,7 @@ test("unauthorized warning is automatic, sends a desktop notice, and stays in no
   const warning = page.getByRole("alert").filter({ hasText: "Possible unauthorized person" });
   await expect(warning).toBeVisible();
   await expect(warning).toContainText("Lobby camera (Main entrance)");
-  await expect(warning).toContainText("registered active tenant");
+  await expect(warning).toContainText("registered active occupant");
   await expect.poll(() => page.evaluate(() => window.desktopWarnings.length)).toBe(1);
   expect(await page.evaluate(() => window.desktopWarnings[0].title)).toBe("Possible unauthorized person");
   await page.getByRole("button", { name: "Camera notifications, 1 unread" }).click();
