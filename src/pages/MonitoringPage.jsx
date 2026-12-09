@@ -14,6 +14,7 @@ import { cameraFields, cameraMatches } from "../filters";
 import { publishCameraPreview } from "../sharedCamera";
 import { useActiveCameras } from "../context/ActiveCamerasContext";
 import CameraSizeControl, { useCameraSize } from "../components/CameraSizeControl";
+import { useDetectionStatus } from "../context/DetectionStatusContext";
 
 const CAMERA_BINDINGS_KEY = "dormitory_camera_device_bindings";
 const blankUpload = { file: null, room: "", source_name: "Uploaded corridor video" };
@@ -336,9 +337,9 @@ export default function MonitoringPage() {
   const controllersRef = useRef(new Map());
   const { notify: pushCameraAlert } = useCameraAlerts();
   const [setupOpen, setSetupOpen] = useState(false);
-  const [detectorInfoOpen, setDetectorInfoOpen] = useState(false);
   const [desktopPermission, setDesktopPermission] = useState(() => window.Notification?.permission || "unsupported");
-  const [status, setStatus] = useState(null);
+  const { status, setStatus } = useDetectionStatus();
+  const [sourcesLoaded, setSourcesLoaded] = useState(false);
   const [rooms, setRooms] = useState([]);
   const [sources, setSources] = useState([]);
   const [bindings, setBindings] = useState(readCameraBindings);
@@ -389,7 +390,8 @@ export default function MonitoringPage() {
     setStatus(model);
     setRooms(rows(roomData));
     setSources(rows(sourceData));
-  }, []);
+    setSourcesLoaded(true);
+  }, [setStatus]);
 
   const loadAvailableDevices = useCallback(async (requestPermission = false) => {
     setDiscoveringDevices(true);
@@ -573,12 +575,7 @@ export default function MonitoringPage() {
   return <div className="page">
     <ErrorMessage message={setupOpen ? "" : error} />
     <SuccessMessage message={success} />
-    {!status ? <Loading label="Checking detector" /> : <>
-      {detectorInfoOpen && <Modal title="Detection details" onClose={() => setDetectorInfoOpen(false)}>
-        <section className="model-banner"><ScanLine size={21} /><div><strong>{status.mode}</strong><span>{status.notice}</span></div></section>
-        {status.capabilities && <div className="detector-capabilities">{[["bottle", "Bottle detection"], ["smoke", "Smoke detection"], ["possible_drinking", "Possible drinking gesture"]].map(([key, label]) => <section key={key} aria-label={label}><div><strong>{label}</strong><span className={`status ${status.capabilities[key]?.ready ? "verified" : "reviewed"}`}>{status.capabilities[key]?.ready ? "Ready" : "Unavailable"}</span></div><p>{status.capabilities[key]?.detail}</p></section>)}</div>}
-        <p className="muted">Face matching compares camera faces with registered active occupants. An unmatched face raises a possible unauthorized person warning for staff review.</p>
-      </Modal>}
+    {!status || !sourcesLoaded ? <Loading label="Checking detector" /> : <>
       <FilterBar label="Monitoring" value={filters} onChange={setFilters} onReset={() => setFilters({})} searchLabel="Search cameras" count={visibleSources.length} fields={cameraFields(browserSources)} />
       {visibleSources.length < browserSources.length && <p className="camera-filter-note">Hidden streams keep running. Stop all stops every stream.</p>}
       <section className="camera-toolbar panel">
@@ -586,10 +583,6 @@ export default function MonitoringPage() {
           <div>
             <h2>{configuredCount} of {visibleSources.length} source{visibleSources.length === 1 ? "" : "s"} configured</h2>
             <span>Detection starts with each stream.</span>
-            <div className="camera-detection-controls">
-              <span className={`status ${status.capabilities?.bottle?.ready ? "verified" : "reviewed"}`}>{status.capabilities?.bottle?.ready ? "Bottle detection ready" : "Check detection setup"}</span>
-              <button type="button" className="button subtle small" onClick={() => setDetectorInfoOpen(true)}><ScanLine size={16} />Detection details</button>
-            </div>
           </div>
           <CameraSizeControl size={cameraSize.size} onChange={cameraSize.changeSize} />
         </div>

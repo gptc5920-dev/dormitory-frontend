@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BellRing, LockKeyhole, Save, UserRound } from "lucide-react";
+import { BellRing, LockKeyhole, Save, ScanLine, UserRound } from "lucide-react";
 import { api } from "../api";
 import { Empty, ErrorMessage, Loading, SuccessMessage } from "../components/Feedback";
 import ResetButton from "../components/ResetButton";
@@ -8,6 +8,7 @@ import "./settings.css";
 import FilterBar from "../components/FilterBar";
 import { matchesSearch, matchesValue } from "../filters";
 import { disableDevicePush, enableDevicePush, pushEnabledFor } from "../pushNotifications";
+import DetectionSettings from "../components/DetectionSettings";
 
 const blankPasswords = { current_password: "", new_password: "", confirm_password: "" };
 const permissionLabels = {
@@ -121,12 +122,12 @@ export default function SettingsPage() {
   }
 
   const profileChanged = account && ["first_name", "last_name", "email"].some((key) => profile[key] !== account[key]);
-  const sections = { profile: "Profile first name last name email contact", notifications: "Notifications desktop camera alerts browser permission", security: "Security current password new password confirm password" };
+  const sections = { profile: "Profile first name last name email contact", notifications: "Notifications desktop camera alerts browser permission", detection: "Detection camera bottle smoke fire drinking face status capabilities details", security: "Security current password new password confirm password" };
   const sectionMatches = (key) => matchesValue(filters.section, key) && matchesSearch(filters.search, sections[key]);
   const sectionCount = Object.keys(sections).filter(sectionMatches).length;
   return <div className="page settings-page">
     {loadError ? <><ErrorMessage message={loadError} /><button className="button subtle" onClick={() => { setLoadError(""); setRetry((value) => value + 1); }}>Try again</button></> : !account ? <Loading label="Loading settings" /> : <><FilterBar label="Settings" value={filters} onChange={setFilters} onReset={() => setFilters({})} searchLabel="Search settings" count={sectionCount} fields={[
-      { key: "section", label: "Settings section", all: "All sections", options: [{ value: "profile", label: "Profile" }, { value: "notifications", label: "Notifications" }, { value: "security", label: "Security" }] },
+      { key: "section", label: "Settings section", all: "All sections", options: [{ value: "profile", label: "Profile" }, { value: "notifications", label: "Notifications" }, { value: "detection", label: "Detection" }, { value: "security", label: "Security" }] },
     ]} /><div className="settings-grid">
       <aside className="panel settings-account" aria-label="Signed-in account">
         <span className="settings-avatar">{(account.first_name || account.username)[0].toUpperCase()}</span>
@@ -161,6 +162,9 @@ export default function SettingsPage() {
               <div className="form-actions"><ResetButton disabled={desktopAlerts === account.desktop_alerts || !!busy} onClick={() => { setDesktopAlerts(account.desktop_alerts); clearFeedback("notifications"); }} /><button className="button primary" disabled={desktopAlerts === account.desktop_alerts || !!busy}><Save size={16} />{busy === "notifications" ? "Saving..." : "Save notifications"}</button></div>
             </fieldset>
           </form>
+        </SettingsSection>
+        <SettingsSection id="detection-settings" title="Detection" icon={ScanLine} hidden={!sectionMatches("detection")}>
+          <DetectionSettings />
         </SettingsSection>
         <SettingsSection id="security-settings" title="Security" icon={LockKeyhole} hidden={!sectionMatches("security")}>
           <form onSubmit={savePassword}>

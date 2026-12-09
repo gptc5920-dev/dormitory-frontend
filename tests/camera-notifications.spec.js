@@ -11,6 +11,7 @@ async function setup(page, { matched = false, modelError = false } = {}) {
   });
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me/") return route.fulfill({ json: { username: "manager", role: "manager", first_name: "", last_name: "", email: "", desktop_alerts: true } });
     if (path === "/api/monitoring/status/") return route.fulfill({ json: {
       mode: "visual-cue heuristics and manual incidents", notice: "Manager verification is required.",
     } });
@@ -79,10 +80,11 @@ for (const options of [{ matched: true }, { modelError: true }]) {
   });
 }
 
-test("detector information appears in a modal and fits mobile", async ({ page }) => {
+test("detector information is available in Settings and fits mobile", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await setup(page);
-  await page.goto("/monitoring");
+  await page.goto("/settings");
+  await page.getByLabel("Settings section").selectOption("detection");
   await expect(page.getByText("visual-cue heuristics and manual incidents", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Detection details", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Detection details" });
@@ -96,7 +98,7 @@ test("detector information appears in a modal and fits mobile", async ({ page })
   await expect(dialog).toHaveCount(0);
 });
 
-test("model failures from a live scan update capability details without stopping preview", async ({ page }) => {
+test("Monitoring has no detection controls and live failures remain available in Settings", async ({ page }) => {
   await setup(page);
   const model = {
     mode: "Trained object and smoke/fire detection", notice: "Manager verification is required.",
@@ -116,11 +118,16 @@ test("model failures from a live scan update capability details without stopping
   } }));
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("/monitoring");
-  await expect(page.getByText("Bottle detection ready", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start stream", exact: true })).toBeVisible();
+  await expect(page.getByText("Bottle detection ready", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Detection details", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Start stream", exact: true }).click();
-  await expect(page.getByText("Check detection setup", { exact: true })).toBeVisible();
+  await expect(page.locator(".camera-result")).toContainText("0 new incident(s) created.");
   await expect(page.getByRole("button", { name: "Stop stream", exact: true })).toBeVisible();
   await expect(page.getByText("Object inference failed.", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("dialog", { name: "Workspace navigation" }).getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Detection", exact: true }).getByText("Check detection setup", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Detection details", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Detection details" });
   await expect(dialog.getByText("Object inference failed.", { exact: true })).toBeVisible();

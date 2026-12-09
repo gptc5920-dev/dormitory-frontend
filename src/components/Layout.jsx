@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { CameraAlertsProvider } from "../context/CameraAlertsContext";
 import CameraNotifications, { CameraAlertToasts } from "./CameraNotifications";
 import { ActiveCamerasProvider } from "../context/ActiveCamerasContext";
+import { DetectionStatusProvider } from "../context/DetectionStatusContext";
 import { Loading } from "./Feedback";
 
 const MonitoringPage = lazy(() => import("../pages/MonitoringPage"));
@@ -36,7 +37,7 @@ function Navigation({ onNavigate }) {
 export default function Layout() {
   const { user } = useAuth();
   const userKey = String(user.id ?? user.username);
-  return <CameraAlertsProvider key={userKey} userKey={userKey}><ActiveCamerasProvider><WorkspaceLayout /></ActiveCamerasProvider></CameraAlertsProvider>;
+  return <CameraAlertsProvider key={userKey} userKey={userKey}><ActiveCamerasProvider><DetectionStatusProvider><WorkspaceLayout /></DetectionStatusProvider></ActiveCamerasProvider></CameraAlertsProvider>;
 }
 
 function WorkspaceLayout() {

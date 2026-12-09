@@ -66,6 +66,25 @@ test("profile saves to the account, updates the sidebar, reloads and resets unsa
   expect(updates).toHaveLength(1);
 });
 
+test("Detection status can retry independently of account settings", async ({ page }) => {
+  await mockSettings(page);
+  let available = false;
+  await page.route("**/api/monitoring/status/", (route) => route.fulfill(available
+    ? { json: { mode: "Test detector", notice: "Confirm incidents before acting.", capabilities: { bottle: { ready: true, detail: "Bottle detection is available." } } } }
+    : { status: 503, json: { detail: "Detection service is temporarily unavailable." } }));
+  await page.goto("/settings");
+  await expect(page.getByRole("region", { name: "Profile", exact: true }).getByLabel("First name")).toHaveValue("Alex");
+  await page.getByLabel("Settings section").selectOption("detection");
+  const section = page.getByRole("region", { name: "Detection", exact: true });
+  await expect(section.getByRole("alert")).toContainText("Detection service is temporarily unavailable.");
+  await expect(section.getByRole("button", { name: "Detection details" })).toBeDisabled();
+  available = true;
+  await section.getByRole("button", { name: "Refresh status" }).click();
+  await expect(section.getByText("Bottle detection ready", { exact: true })).toBeVisible();
+  await section.getByRole("button", { name: "Detection details" }).click();
+  await expect(page.getByRole("dialog").getByText("Bottle detection is available.", { exact: true })).toBeVisible();
+});
+
 test("failed loads can retry and failed saves retain edits", async ({ page }) => {
   const { allowLoad } = await mockSettings(page, { failLoad: true, failSave: true });
   await page.goto("/settings");

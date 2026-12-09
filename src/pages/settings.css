@@ -15,5 +15,6 @@
 .settings-toggle { flex-direction: row; align-items: flex-start; gap: 12px; cursor: pointer; }
 .settings-toggle input { margin: 3px 0 0; flex-shrink: 0; }
 .settings-permission { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px; background: #f6f9f7; border: 1px solid var(--line); border-radius: 8px; font-size: .76rem; }
+.settings-detection-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
 @media (max-width: 1100px) { .settings-grid { grid-template-columns: minmax(0, 1fr); } .settings-account { align-items: flex-start; text-align: left; } }
 @media (max-width: 600px) { .settings-body { padding: 16px; } .settings-fields.form-grid { grid-template-columns: minmax(0, 1fr); } .settings-permission .button { white-space: normal; } }
